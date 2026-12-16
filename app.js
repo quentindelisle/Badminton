@@ -85,7 +85,7 @@ function newObs(j, o, c){
   return id;
 }
 const paneObs = side => ROOT.obs[ROOT.panes[side]] || null;
-const OWN = 150, BACK = 80, SIDE = 70;   // cm affichés pendant la saisie : bande du camp du joueur, derrière la ligne de fond, sur les côtés
+const OWN = 50, BACK = 40, SIDE = 20;   // cm affichés pendant la saisie : bande du camp du joueur, derrière la ligne de fond, sur les côtés
 const PANES = { g:{ gest:null, msg:'' }, d:{ gest:null, msg:'' } };
 
 function shotDot(s, last){
@@ -106,7 +106,7 @@ function paneSVG(side){
     <g ${mir ? `transform="matrix(-1 0 0 1 ${C.L} 0)"` : ''}>
       ${courtSVG({ hl:true })}
       <rect x="${C.NET - OWN - 10}" y="${-SIDE}" width="${OWN + 10}" height="${C.W + 2 * SIDE}" fill="#E1000F" opacity=".22"/>
-      <g class="own-lbl" transform="translate(${C.NET - OWN / 2} ${C.W / 2}) scale(${mir ? -1 : 1} 1) rotate(${mir ? 90 : -90})"><text y="16">✖ FILET</text></g>
+      <g class="own-lbl" transform="translate(${C.NET - OWN / 2} ${C.W / 2}) scale(${mir ? -1 : 1} 1) rotate(${mir ? 90 : -90})"><text y="12">✖ FILET</text></g>
       <rect class="tint" x="${C.NET}" y="${-C.M}" width="${C.L - C.NET + C.M}" height="${C.W + 2 * C.M}" fill="#fff" opacity="0"/>
       <g class="dots">${sh.map(s => shotDot(s, s === last)).join('')}</g>
       <g class="live"></g>
@@ -178,7 +178,7 @@ function rosterModal(c){
 }
 function paneHTML(side){
   const o = paneObs(side);
-  return `<section class="pane" id="pane-${side}">${o ? paneHead(side) + `<div class="svg-box">${paneSVG(side)}${hbarHTML(side)}</div>` : paneNameForm(side)}</section>`;
+  return `<section class="pane" id="pane-${side}">${o ? paneHead(side) + `<div class="pane-main">${hbarHTML(side)}<div class="svg-box">${paneSVG(side)}</div></div>` : paneNameForm(side)}</section>`;
 }
 function refreshPane(side){
   const el = $('#pane-' + side); if (!el) return;
@@ -204,13 +204,14 @@ function gestPos(G){
   const a = [...G.downs.values()];
   return { x: a.reduce((t, p) => t + p.x, 0) / a.length, y: a.reduce((t, p) => t + p.y, 0) / a.length };
 }
-/* barre de hauteur : Défensif en bas, Neutre au milieu, Offensif en haut ; les zones suivent les seuils */
+/* barre de hauteur, horizontale au-dessus du terrain : Défensif à gauche, Neutre au milieu, Offensif à droite ;
+   les zones suivent les seuils, le remplissage avance pendant l'appui */
 function hbarHTML(side){
-  const S = seuils(), full = S.offensif * 1.4, h = ms => Math.round(ms / full * 100);
+  const S = seuils(), full = S.offensif * 1.4, w = ms => Math.round(ms / full * 100);
   return `<div class="hbar" id="hbar-${side}"><div class="hb-track">
-      <div class="hb-z hb-A" style="bottom:${h(S.offensif)}%;top:0"><span>Offensif</span></div>
-      <div class="hb-z hb-N" style="bottom:${h(S.neutre)}%;height:${h(S.offensif) - h(S.neutre)}%"><span>Neutre</span></div>
-      <div class="hb-z hb-D" style="bottom:0;height:${h(S.neutre)}%"><span>Défensif</span></div>
+      <div class="hb-z hb-D" style="left:0;width:${w(S.neutre)}%"><span>Défensif</span></div>
+      <div class="hb-z hb-N" style="left:${w(S.neutre)}%;width:${w(S.offensif) - w(S.neutre)}%"><span>Neutre</span></div>
+      <div class="hb-z hb-A" style="left:${w(S.offensif)}%;right:0"><span>Offensif</span></div>
       <div class="hb-fill"></div></div><div class="hb-word"></div></div>`;
 }
 function drawLive(side, G){
@@ -222,7 +223,7 @@ function drawLive(side, G){
     <circle cx="${p.x}" cy="${p.y}" r="38" fill="${T.c}" stroke="${dotStroke(T)}" stroke-width="7" opacity=".95"/>`;
   if (tint) { tint.setAttribute('fill', T.c); tint.style.opacity = T.id === 'N' ? .5 : .38; }
   if (hb) { hb.classList.add('on'); hb.dataset.t = T.id;
-    hb.querySelector('.hb-fill').style.height = Math.min(100, ms / (seuils().offensif * 1.4) * 100) + '%';
+    hb.querySelector('.hb-fill').style.width = Math.min(100, ms / (seuils().offensif * 1.4) * 100) + '%';
     hb.querySelector('.hb-word').textContent = T.nom + (two ? ' · ⭐' : ''); }
   if (G.lastT && G.lastT !== T.id && navigator.vibrate) navigator.vibrate(12);
   G.lastT = T.id;

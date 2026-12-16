@@ -12,13 +12,13 @@ window.APP_CONFIG = {
   author: 'Quentin Delisle',
   color: '#000091',                  // bleu France (académie de Nantes, comme BadSitu)
   accent: '#1F8D6B',                 // vert d'eau foncé (académie de Nantes)
-  version: '2.3.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
+  version: '2.4.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
   url: '',                           // adresse en ligne si connue ; sinon l'enseignant la saisit une fois
 
   /* Saisie : on touche le terrain là où le volant arrive ; la DURÉE de l'appui donne la trajectoire
      (barre de hauteur qui monte pendant l'appui). Appui avec 2 doigts = la frappe donne le point.
      Seuils par défaut en ms, réglables dans l'appli (⏱ pendant l'observation). */
-  seuils: { neutre: 350, offensif: 800 },
+  seuils: { neutre: 385, offensif: 880 },
 
   /* Trajectoires (les identifiants restent ceux de la v1 : D = Défensif, N = Neutre, A = Offensif).
      c = couleur sur le terrain (bleu, blanc, rouge) ; ui = couleur lisible pour les textes et les barres */
