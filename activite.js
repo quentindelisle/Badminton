@@ -12,20 +12,20 @@ window.APP_CONFIG = {
   author: 'Quentin Delisle',
   color: '#000091',                  // bleu France (académie de Nantes, comme BadSitu)
   accent: '#1F8D6B',                 // vert d'eau foncé (académie de Nantes)
-  version: '2.4.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
+  version: '2.5.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
   url: '',                           // adresse en ligne si connue ; sinon l'enseignant la saisit une fois
 
   /* Saisie : on touche le terrain là où le volant arrive ; la DURÉE de l'appui donne la trajectoire
      (barre de hauteur qui monte pendant l'appui). Appui avec 2 doigts = la frappe donne le point.
      Seuils par défaut en ms, réglables dans l'appli (⏱ pendant l'observation). */
-  seuils: { neutre: 385, offensif: 880 },
+  seuils: { neutre: 580, offensif: 1320 },   // chaque zone de la barre dure 50 % de plus qu'en 2.4
 
   /* Trajectoires (les identifiants restent ceux de la v1 : D = Défensif, N = Neutre, A = Offensif).
      c = couleur sur le terrain (bleu, blanc, rouge) ; ui = couleur lisible pour les textes et les barres */
   types: [
-    { id:'D', nom:'Défensif', trajet:'qui monte',   appui:'bref',  c:'#2A6FDB', ui:'#2A6FDB' },
-    { id:'N', nom:'Neutre',   trajet:'à plat',      appui:'moyen', c:'#FFFFFF', ui:'#6B7280' },
-    { id:'A', nom:'Offensif', trajet:'qui descend', appui:'long',  c:'#D0161B', ui:'#D0161B' },
+    { id:'D', nom:'Défensif', trajet:'qui monte',   appui:'bref',  fl:'↗', c:'#2A6FDB', ui:'#2A6FDB' },
+    { id:'N', nom:'Neutre',   trajet:'à plat',      appui:'moyen', fl:'→', c:'#FFFFFF', ui:'#6B7280' },
+    { id:'A', nom:'Offensif', trajet:'qui descend', appui:'long',  fl:'↘', c:'#D0161B', ui:'#D0161B' },
   ],
 
   /* Repères AFL1 du référentiel CA4 (LMC) pour l'espace de jeu exploité (EJE).

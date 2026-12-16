@@ -75,7 +75,7 @@ body.obs-mode #app-version{bottom:4px}
 .res-title{display:flex;align-items:center;gap:10px;font-size:20px;margin-bottom:6px;flex-wrap:wrap}
 .res-title b{color:var(--navy);font-size:24px}
 .res-svg{width:100%;height:auto;display:block}
-.res-svg .zcells text{font-size:46px;font-weight:900;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#13306B;stroke-width:10px}
+.res-svg .zcells text{font-size:26px;font-weight:800;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#000091;stroke-width:5px;opacity:.9}
 .res-svg .pl-mark text{font-size:50px;text-anchor:middle}
 .res-stats h3{font-size:17px;margin:12px 0 4px;color:var(--navy)}
 .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
