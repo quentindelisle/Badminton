@@ -8,21 +8,30 @@ window.APP_CONFIG = {
   id: 'badminton-ndp-q7k2',          // NE JAMAIS CHANGER après diffusion : sépare les données et filtre les QR
   name: 'Badminton NDP',
   short: 'Bad NDP',
-  sub: 'Diagnostic des espaces de jeu · leçon initiale',
+  sub: 'Nuage de points · espace de jeu réellement utilisé',
   author: 'Quentin Delisle',
-  color: '#204DB9',                  // bleu du site EPS académique
-  accent: '#2C9468',                 // vert du site EPS académique
-  version: '1.0.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
+  color: '#000091',                  // bleu France (académie de Nantes, comme BadSitu)
+  accent: '#1F8D6B',                 // vert d'eau foncé (académie de Nantes)
+  version: '2.0.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
   url: '',                           // adresse en ligne si connue ; sinon l'enseignant la saisit une fois
 
-  /* Lecture de la trajectoire dessinée au doigt (vue de profil) :
-     angle du départ du tracé, en degrés au-dessus (+) ou en dessous (−) de l'horizontale */
-  seuilMontant: 14,                  // au-dessus : trajectoire montante → Dégagé
-  seuilDescendant: -14,              // en dessous : trajectoire descendante → Attaque ; entre les deux : coup neutre
+  /* Saisie : on touche le terrain là où le volant arrive, avec 1, 2 ou 3 doigts.
+     Un appui long (doigts gardés posés) = la frappe donne le point. */
+  appuiLong: 600,                    // durée en ms d'un appui long
 
+  /* Type de trajectoire selon le nombre de doigts (les identifiants restent ceux de la v1 :
+     D = Dégagé → Défensif, N = Neutre, A = Attaque → Offensif, les anciennes saisies restent lisibles) */
   types: [
-    { id:'A', nom:'Attaque', trajet:'descendante', c:'#D0161B' },
-    { id:'N', nom:'Neutre',  trajet:'plate',       c:'#F07000' },
-    { id:'D', nom:'Dégagé',  trajet:'montante',    c:'#1E5FD8' },
+    { id:'D', nom:'Défensif', trajet:'qui monte',    doigts:1, c:'#2A6FDB' },
+    { id:'N', nom:'Neutre',   trajet:'à plat',       doigts:2, c:'#E08A00' },
+    { id:'A', nom:'Offensif', trajet:'qui descend',  doigts:3, c:'#D0161B' },
   ],
+
+  /* Repères AFL1 du référentiel CA4 (LMC) pour l'espace de jeu exploité (EJE).
+     espace = surface du nuage (enveloppe des volants dans le terrain) / demi-terrain de simple.
+     Degré 1 : 75 % de volants centrés · 2 : 50 % de l'espace · 3 : 75 % · 4 : presque 100 %. */
+  eje: { centres: 75, d2: 40, d3: 62, d4: 85 },
+  /* Efficacité (fautes directes / frappes) : au-dessus de « beaucoup » → degré 2 ; sous « peu » → degré 4 */
+  fautes: { beaucoup: 25, peu: 10 },
+  minFrappes: 15,                    // en dessous, le bilan signale que l'échantillon est trop petit
 };

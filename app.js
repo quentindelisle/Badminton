@@ -1,12 +1,13 @@
 /* =====================================================================
-   Badminton NDP · diagnostic des espaces de jeu (leçon initiale)
-   Deux observateurs en même temps sur une tablette en paysage :
-   chacun dessine au doigt la trajectoire du volant (vue de profil),
-   puis touche le terrain là où le volant arrive.
-     1 doigt  : frappe qui fait durer l'échange
-     2 doigts : frappe qui donne le point
-     trajectoire descendante = Attaque · plate = Neutre · montante = Dégagé
-   Limites du terrain : simple (couloir intérieur, ligne de fond).
+   Badminton NDP · nuage de points : espace de jeu réellement utilisé
+   Deux observateurs en même temps sur une tablette en paysage.
+   Pour chaque frappe, l'observateur touche le terrain là où le volant arrive :
+     1 doigt  = trajectoire Défensive (qui monte)
+     2 doigts = trajectoire Neutre (à plat)
+     3 doigts = trajectoire Offensive (qui descend)
+     appui long (doigts gardés posés) = la frappe donne le point
+   Hors des lignes de simple = faute dehors ; dans son propre camp = faute filet.
+   Le bilan donne des repères AFL1 (CA4, référentiel LMC) et des pistes de travail.
    Échanges élève → prof (saisies, QR « R ») et prof → élèves
    (classe, code, adresse de l'appli, QR « S »), repris du kit N'EPS.
    ===================================================================== */
@@ -15,6 +16,8 @@
 const ROOT_KEY = 'neps_app_' + CFG.id;
 const TYPES = CFG.types;
 const typeOf = id => TYPES.find(t => t.id === id) || TYPES[1];
+const typeByFingers = n => TYPES.find(t => t.doigts === Math.max(1, Math.min(3, n))) || TYPES[0];
+const FINGER = ['', '☝', '✌', '🤟'];
 let ROOT;
 function loadRoot(){
   try { ROOT = JSON.parse(localStorage.getItem(ROOT_KEY) || 'null'); } catch(e){ ROOT = null; }
@@ -32,7 +35,6 @@ const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
    x : 0 → 1340 (longueur), filet en 670 ; le joueur observé est toujours côté x < 670.
    y : 0 → 610 (largeur) ; simple : couloir intérieur 46 → 564. */
 const C = { L:1340, W:610, NET:670, SI:46, SO:564, SSL:198, DLS:76, M:140 };
-const PROF_TOP = -760, PROF_GROUND = -190, SPLIT = -165;   // bande de profil au-dessus du terrain
 function faultOf(x, y){
   if (x < C.NET) return 2;                                     // le volant ne passe pas le filet
   if (x > C.L || y < C.SI || y > C.SO) return 1;               // dehors (lignes de simple)
@@ -63,31 +65,6 @@ const SVG_DEFS = `<defs>
   <pattern id="out-h" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#E4ECE7"/><line x1="0" y1="0" x2="0" y2="28" stroke="#F3D4D2" stroke-width="10"/></pattern>
   <pattern id="alley-h" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="20" height="20" fill="#2A7D50"/><line x1="0" y1="0" x2="0" y2="20" stroke="#24683F" stroke-width="8"/></pattern>
   <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCEBFF"/><stop offset="1" stop-color="#F4F9FF"/></linearGradient></defs>`;
-function profileSVG(){
-  const g = PROF_GROUND, fig = (x, op) => `<g opacity="${op}" stroke="#13306B" stroke-width="12" stroke-linecap="round" fill="none">
-      <circle cx="${x}" cy="${g - 260}" r="26" fill="#13306B" stroke="none"/><line x1="${x}" y1="${g - 232}" x2="${x}" y2="${g - 110}"/>
-      <line x1="${x}" y1="${g - 110}" x2="${x - 40}" y2="${g}"/><line x1="${x}" y1="${g - 110}" x2="${x + 40}" y2="${g}"/>
-      <line x1="${x}" y1="${g - 200}" x2="${x - 50}" y2="${g - 140}"/><line x1="${x}" y1="${g - 200}" x2="${x + 46}" y2="${g - 290}"/>
-      <ellipse cx="${x + 58}" cy="${g - 322}" rx="22" ry="34" stroke-width="7"/></g>`;
-  return `<rect x="${-C.M}" y="${PROF_TOP}" width="${C.L + 2 * C.M}" height="${g - PROF_TOP}" fill="url(#sky)"/>
-    <rect x="${-C.M}" y="${g}" width="${C.L + 2 * C.M}" height="${SPLIT - g + 10}" fill="#2F8F5B"/>
-    ${fig(190, 1)}${fig(1150, .25)}
-    <line x1="${C.NET}" y1="${g}" x2="${C.NET}" y2="${g - 160}" stroke="#20242E" stroke-width="10"/>
-    <rect x="${C.NET - 9}" y="${g - 158}" width="18" height="78" fill="#fff" stroke="#20242E" stroke-width="5"/>`;
-}
-
-/* ---------------- Lecture du tracé (vue de profil) ---------------- */
-function classify(pts){
-  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-  if (len < 90) return null;
-  const want = Math.max(70, len * 0.3); let acc = 0, k = 1;
-  for (; k < pts.length; k++) { acc += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y); if (acc >= want) break; }
-  const p0 = pts[0], p1 = pts[Math.min(k, pts.length - 1)];
-  const a = Math.atan2(p0.y - p1.y, Math.abs(p1.x - p0.x) || 0.001) * 180 / Math.PI;   // + = vers le haut
-  const t = a >= CFG.seuilMontant ? 'D' : a <= CFG.seuilDescendant ? 'A' : 'N';
-  return { t, a:Math.round(a) };
-}
-
 /* ---------------- Observations ---------------- */
 function newObs(j, o){
   const id = rnd(6), s = ROOT.seance || {};
@@ -95,7 +72,8 @@ function newObs(j, o){
   return id;
 }
 const paneObs = side => ROOT.obs[ROOT.panes[side]] || null;
-const PANES = { g:{ pending:null, ptrs:new Map(), gest:null, msg:'' }, d:{ pending:null, ptrs:new Map(), gest:null, msg:'' } };
+const OWN = 230;   // largeur (cm) de la bande du camp du joueur affichée pendant la saisie
+const PANES = { g:{ gest:null, msg:'' }, d:{ gest:null, msg:'' } };
 
 function shotDot(s, last){
   const T = typeOf(s.t), r = s.p ? 25 : 20;
@@ -107,18 +85,21 @@ function shotDot(s, last){
 const ptsAttr = pts => pts.map(p => `${Math.round(p.x)},${Math.round(p.y)}`).join(' ');
 
 function paneSVG(side){
-  const o = paneObs(side), P = PANES[side], mir = ROOT.mir[side];
+  const o = paneObs(side), mir = ROOT.mir[side];
   const sh = o ? o.sh : [], last = sh[sh.length - 1];
-  const pend = P.pending ? `<polyline points="${ptsAttr(P.pending.pts)}" fill="none" stroke="${typeOf(P.pending.t).c}" stroke-width="${P.pending.two ? 24 : 14}" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="${P.pending.pts[0].x}" cy="${P.pending.pts[0].y}" r="16" fill="${typeOf(P.pending.t).c}"/>` : '';
-  return `<svg class="pane-svg" data-side="${side}" viewBox="${-C.M} ${PROF_TOP} ${C.L + 2 * C.M} ${C.W + C.M - PROF_TOP}" preserveAspectRatio="xMidYMid meet">${SVG_DEFS}
+  /* on ne montre que le camp adverse et une bande du camp du joueur (touche = faute filet) : le terrain est plus grand sous le doigt */
+  const x0 = mir ? -C.M : C.NET - OWN, w = C.L + C.M - (C.NET - OWN);
+  return `<svg class="pane-svg" data-side="${side}" viewBox="${x0} ${-C.M} ${w} ${C.W + 2 * C.M}" preserveAspectRatio="xMidYMid meet">${SVG_DEFS}
     <g ${mir ? `transform="matrix(-1 0 0 1 ${C.L} 0)"` : ''}>
-      ${profileSVG()}${courtSVG({ hl:true })}
+      ${courtSVG({ hl:true })}
+      <rect x="${C.NET - OWN - 10}" y="0" width="${OWN + 10}" height="${C.W}" fill="#E1000F" opacity=".22"/>
+      <g class="own-lbl" transform="translate(${C.NET - OWN / 2} ${C.W / 2}) scale(${mir ? -1 : 1} 1) rotate(${mir ? 90 : -90})"><text y="14">✖ FILET</text></g>
       <g class="dots">${sh.map(s => shotDot(s, s === last)).join('')}</g>
-      <g class="pend">${pend}</g>
-      <polyline class="live" points="" fill="none" stroke="#13306B" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 22"/>
+      <g class="live"></g>
     </g></svg>`;
 }
+/* légende de saisie, affichée quand rien n'est en cours */
+const legend = () => `<span class="legend">${TYPES.map(T => `<span class="lg" style="--c:${T.c}"><b>${T.doigts}</b>${FINGER[T.doigts]} ${T.nom}</span>`).join('')}<span class="lg star">⏱ appui long = ⭐</span></span>`;
 function paneHead(side){
   const o = paneObs(side), P = PANES[side];
   if (!o) return '';
@@ -128,16 +109,17 @@ function paneHead(side){
     <div class="ph-cnt">${TYPES.map(T => `<span class="tchip" style="--c:${T.c}" title="${T.nom}">${n(T.id)}</span>`).join('')}
       <span class="tchip star" title="Points gagnants">⭐ ${o.sh.filter(s => s.p && !s.f).length}</span><span class="tchip flt" title="Fautes">✖ ${o.sh.filter(s => s.f).length}</span></div>
     <div class="ph-btns">
-      <button class="btn ico-btn small" data-action="undo" data-side="${side}" aria-label="Annuler la dernière frappe" title="Annuler la dernière frappe" ${o.sh.length || P.pending ? '' : 'disabled'}>↶</button>
+      <button class="btn ico-btn small" data-action="undo" data-side="${side}" aria-label="Annuler la dernière frappe" title="Annuler la dernière frappe" ${o.sh.length ? '' : 'disabled'}>↶</button>
       <button class="btn ico-btn small" data-action="mirror" data-side="${side}" aria-label="Changer de côté" title="Changer de côté">⇄</button>
       <button class="btn ico-btn small" data-action="newPlayer" data-side="${side}" aria-label="Joueur suivant" title="Joueur suivant">👤</button>
     </div></div>
-    <div class="pane-msg" id="msg-${side}">${P.pending ? `<span class="pend-chip" style="--c:${typeOf(P.pending.t).c}">${P.pending.two ? '⭐ ' : ''}${typeOf(P.pending.t).nom} ➜ 🎯</span>` : P.msg || '<span class="hint-ico">✍️ ➜ 🎯</span>'}</div>`;
+    <div class="pane-msg" id="msg-${side}">${P.msg || legend()}</div>`;
 }
 function paneNameForm(side){
   return `<div class="pane-form">
     <label>🏸 Joueur observé<input id="j-${side}" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="30"></label>
     <label>👀 Observateur<input id="o-${side}" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="go" maxlength="30"></label>
+    <div class="form-legend">Touche le terrain là où le volant arrive :${legend()}</div>
     <button class="btn primary big" data-action="startPane" data-side="${side}" aria-label="Commencer" title="Commencer">▶</button></div>`;
 }
 function paneHTML(side){
@@ -150,59 +132,74 @@ function refreshPane(side){
 }
 function setMsg(side, html, ms = 1800){
   const P = PANES[side]; P.msg = html; const m = $('#msg-' + side); if (m) m.innerHTML = html;
-  clearTimeout(P.mh); P.mh = setTimeout(() => { P.msg = ''; const mm = $('#msg-' + side); if (mm && !P.pending) mm.innerHTML = '<span class="hint-ico">✍️ ➜ 🎯</span>'; }, ms);
+  clearTimeout(P.mh); P.mh = setTimeout(() => { P.msg = ''; const mm = $('#msg-' + side); if (mm && !P.gest) mm.innerHTML = legend(); }, ms);
 }
 
-/* Gestes : un tracé dans la bande de profil, puis une touche sur le terrain.
-   Un 2e doigt posé pendant le tracé ou pendant la touche = frappe qui donne le point. */
+/* Geste : 1, 2 ou 3 doigts posés sur le terrain, là où le volant arrive.
+   Le nombre de doigts retenu = doigts distincts posés pendant le geste (3 au plus) ;
+   un doigt posé juste après que les autres se sont levés (GRACE ms) compte dans le même geste.
+   Doigts gardés posés plus de CFG.appuiLong ms sans glisser = la frappe donne le point. */
+const GRACE = 90, SLIDE = 70;   // ms ; cm sur le terrain
 function toLocal(svg, e, side){
   const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
   const q = p.matrixTransform(svg.getScreenCTM().inverse());
   return { x: ROOT.mir[side] ? C.L - q.x : q.x, y: q.y };
 }
+function gestPos(G){
+  const a = [...G.downs.values()];
+  return { x: a.reduce((t, p) => t + p.x, 0) / a.length, y: a.reduce((t, p) => t + p.y, 0) / a.length };
+}
+function drawLive(side, G){
+  const svg = $(`.pane-svg[data-side="${side}"]`); if (!svg) return;
+  const g = svg.querySelector('.live'); if (!g) return;
+  if (!G) { g.innerHTML = ''; return; }
+  const T = typeByFingers(G.max), p = gestPos(G);
+  g.innerHTML = `${G.long ? `<circle cx="${p.x}" cy="${p.y}" r="62" fill="none" stroke="#FFD000" stroke-width="12"/>` : `<circle class="ring" cx="${p.x}" cy="${p.y}" r="62" fill="none" stroke="${T.c}" stroke-width="6" stroke-dasharray="390" style="animation-duration:${CFG.appuiLong}ms"/>`}
+    <circle cx="${p.x}" cy="${p.y}" r="34" fill="${T.c}" stroke="#fff" stroke-width="7" opacity=".9"/>`;
+  const m = $('#msg-' + side);
+  if (m) m.innerHTML = `<span class="ok" style="--c:${T.c}">${FINGER[Math.min(3, G.max)]} ${T.nom}${G.long ? ' · ⭐ point' : ''}</span>`;
+}
 function bindPane(side){
   const svg = $(`.pane-svg[data-side="${side}"]`); if (!svg) return;
-  const P = PANES[side]; P.ptrs = new Map(); P.gest = null;
-  const live = svg.querySelector('.live');
+  const P = PANES[side]; P.gest = null;
   svg.addEventListener('pointerdown', e => {
     e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch(err){}
-    const p = toLocal(svg, e, side); P.ptrs.set(e.pointerId, p);
-    if (P.gest) { if (e.pointerId !== P.gest.id) P.gest.two = true; return; }
-    P.gest = { id:e.pointerId, zone: p.y < SPLIT ? 'trace' : 'court', pts:[p], two:P.ptrs.size > 1, ended:false };
-    if (P.gest.zone === 'trace') live.setAttribute('points', ptsAttr(P.gest.pts));
+    const p = toLocal(svg, e, side);
+    let G = P.gest;
+    if (!G) {
+      G = P.gest = { downs:new Map(), live:new Set(), max:0, long:false, moved:false };
+      G.lt = setTimeout(() => { if (P.gest === G && G.live.size && !G.moved) { G.long = true; if (navigator.vibrate) navigator.vibrate(60); drawLive(side, G); } }, CFG.appuiLong);
+    }
+    clearTimeout(G.fin);
+    if (!G.downs.has(e.pointerId) && G.downs.size < 3) G.downs.set(e.pointerId, { x:p.x, y:p.y, x0:p.x, y0:p.y });
+    G.live.add(e.pointerId); G.max = Math.min(3, G.downs.size);   // doigts distincts posés pendant le geste
+    drawLive(side, G);
   });
   svg.addEventListener('pointermove', e => {
-    const G = P.gest; if (!G || e.pointerId !== G.id || G.ended || G.zone !== 'trace') return;
-    const p = toLocal(svg, e, side), l = G.pts[G.pts.length - 1];
-    if (Math.hypot(p.x - l.x, p.y - l.y) < 6) return;
-    p.y = Math.min(p.y, SPLIT); G.pts.push(p); live.setAttribute('points', ptsAttr(G.pts));
+    const G = P.gest; if (!G || !G.live.has(e.pointerId)) return;
+    const d = G.downs.get(e.pointerId), p = toLocal(svg, e, side);
+    if (d && Math.hypot(p.x - d.x0, p.y - d.y0) > SLIDE && !G.long) G.moved = true;
   });
   const up = e => {
-    P.ptrs.delete(e.pointerId);
-    const G = P.gest; if (!G) return;
-    if (e.pointerId === G.id) G.ended = true;
-    if (G.ended && P.ptrs.size === 0) { P.gest = null; live.setAttribute('points', ''); finishGesture(side, G, e.type === 'pointercancel' && G.pts.length < 3); }
+    const G = P.gest; if (!G || !G.live.has(e.pointerId)) return;
+    G.live.delete(e.pointerId);
+    if (e.type === 'pointercancel') G.cancel = true;
+    if (G.live.size) return;
+    G.fin = setTimeout(() => { clearTimeout(G.lt); P.gest = null; drawLive(side, null); finishGesture(side, G); }, GRACE);
   };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
   svg.addEventListener('contextmenu', e => e.preventDefault());
 }
-function finishGesture(side, G, cancelled){
-  const P = PANES[side], o = paneObs(side); if (!o || cancelled) return;
-  if (G.zone === 'trace') {
-    const c = classify(G.pts);
-    if (!c) { setMsg(side, '<span class="warn">✍️ ↔</span>'); return; }
-    P.pending = { t:c.t, a:c.a, two:G.two, pts:G.pts.filter((_, i) => i % 2 === 0 || i === G.pts.length - 1) };
-    if (navigator.vibrate) navigator.vibrate(20);
-    refreshPane(side); return;
-  }
-  if (!P.pending) { setMsg(side, '<span class="warn">✍️ ➜ 🎯</span>'); flash(side); return; }
-  const p = G.pts[0];
+function finishGesture(side, G){
+  const P = PANES[side], o = paneObs(side); if (!o) return;
+  if (G.cancel || G.moved) { setMsg(side, '<span class="warn">✋ geste annulé</span>'); return; }
+  const p = gestPos(G), T = typeByFingers(G.max);
   const x = Math.round(Math.max(-C.M, Math.min(C.L + C.M, p.x))), y = Math.round(Math.max(-C.M, Math.min(C.W + C.M, p.y)));
-  const f = faultOf(x, y), two = P.pending.two || G.two;
-  const s = { x, y, t:P.pending.t, a:P.pending.a, p:two ? 1 : 0, f, h:Date.now() };
-  o.sh.push(s); o.u = Date.now(); o.s = 0; P.pending = null; save();
+  const f = faultOf(x, y), win = G.long && !f;
+  const s = { x, y, t:T.id, p:G.long ? 1 : 0, f, h:Date.now() };
+  o.sh.push(s); o.u = Date.now(); o.s = 0; save();
   if (navigator.vibrate) navigator.vibrate(f ? [60, 60, 60] : 35);
-  P.msg = f ? `<span class="fault">✖ ${FAULT_N[f]}</span>` : two ? `<span class="good">⭐ Point gagnant · ${typeOf(s.t).nom}</span>` : `<span class="ok" style="--c:${typeOf(s.t).c}">✓ ${typeOf(s.t).nom}</span>`;
+  P.msg = f ? `<span class="fault">✖ ${FAULT_N[f]} · ${T.nom}</span>` : win ? `<span class="good">⭐ Point gagnant · ${T.nom}</span>` : `<span class="ok" style="--c:${T.c}">✓ ${T.nom}</span>`;
   refreshPane(side); setMsg(side, P.msg, 2200);
 }
 function flash(side){ const el = $('#pane-' + side); if (!el) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
@@ -226,7 +223,53 @@ function stats(sh){
   const h = hull(ins), esp = Math.min(100, Math.round(area(h) / ((C.L - C.NET) * (C.SO - C.SI)) * 100));
   return { n, nin:ins.length, t:Object.fromEntries(TYPES.map(T => [T.id, sh.filter(s => s.t === T.id).length])),
     win:sh.filter(s => s.p && !s.f).length, out:sh.filter(s => s.f === 1).length, net:sh.filter(s => s.f === 2).length, z, dep, wid, hull:h, esp,
-    zones:z.flat().filter(v => v > 0).length };
+    zones:z.flat().filter(v => v > 0).length, centres:pct(wid[1], ins.length) };
+}
+
+/* ---------------- Repères AFL1 (CA4, référentiel LMC) ----------------
+   Indices tirés du nuage de points seulement : ils se croisent avec ce que
+   l'enseignant observe (déplacement, replacement, frappe, anticipation). */
+const DEG = ['', 'Degré 1 · passif', 'Degré 2 · inefficace', 'Degré 3 · efficace', 'Degré 4 · constructeur'];
+function afl1(st){
+  const E = CFG.eje, F = CFG.fautes, pT = id => pct(st.t[id], st.n);
+  const fautes = pct(st.out + st.net, st.n);
+  const eje = !st.nin ? 1 : st.centres >= E.centres ? 1 : st.esp >= E.d4 ? 4 : st.esp >= E.d3 ? 3 : st.esp >= E.d2 ? 2 : 1;
+  const ejeTxt = st.centres >= E.centres ? `${st.centres} % des volants au centre` : `${st.esp} % de l'espace exploité`;
+  const varie = TYPES.every(T => pT(T.id) >= 15);
+  const traj = pT('N') >= 50 ? { d:2, txt:'Trajectoires souvent à plat' }
+    : varie && pT('A') >= 25 ? { d:4, txt:'Trajectoires variées, attaque fréquente' }
+    : varie ? { d:3, txt:'Trajectoires variées (défense, neutre, attaque)' }
+    : pT('A') < 15 ? { d:2, txt:'Peu de trajectoires offensives' }
+    : { d:2, txt:'Trajectoires peu variées' };
+  const eff = fautes >= F.beaucoup ? { d:2, txt:`Beaucoup de fautes directes (${fautes} %)` }
+    : fautes >= F.peu ? { d:3, txt:`Peu de fautes directes (${fautes} %)` } : { d:4, txt:`Efficacité importante (${fautes} % de fautes)` };
+  return { eje, ejeTxt, traj, eff, petit:st.n < CFG.minFrappes };
+}
+/* Pistes de travail, rangées par familles de situations BadSitu */
+function besoins(st){
+  const out = [], pT = id => pct(st.t[id], st.n), pd = i => pct(st.dep[i], st.nin), pw = i => pct(st.wid[i], st.nin);
+  if (st.nin && pd(2) < 20) out.push(['Espace', 'Jouer long : envoyer le volant au fond (dégagés)']);
+  if (st.nin && pd(0) < 15) out.push(['Espace', 'Jouer court : amortis et contre-amortis près du filet']);
+  const side = pw(0) <= pw(2) ? 0 : 2;
+  if (st.nin && pw(side) < 15) out.push(['Espace', `Utiliser aussi le côté ${WIDTH[side].toLowerCase()} du terrain`]);
+  if (st.nin && st.centres >= CFG.eje.centres) out.push(['Espace', 'Sortir le volant du centre pour faire déplacer l\'adversaire']);
+  if (pT('A') < 15) out.push(['Situation favorable', 'Oser attaquer (smash, amorti) quand le volant arrive haut']);
+  if (pT('N') >= 50) out.push(['Vitesse', 'Varier la hauteur : jouer haut pour se replacer, descendant pour attaquer']);
+  if (pT('D') >= 60) out.push(['Défense / replacement', 'Sortir de la défense : prendre le volant plus tôt et plus haut']);
+  if (pct(st.net, st.n) >= 10) out.push(['Servir / retourner', 'Passer le filet : sécuriser les volants joués au filet et le service']);
+  if (pct(st.out, st.n) >= 15) out.push(['Défense / replacement', 'Garder le volant dans les limites du simple']);
+  return out.slice(0, 4);
+}
+function aflPanel(st){
+  if (!st.n) return '';
+  const A = afl1(st), deg = d => `<span class="deg d${d}">${d}</span>`, B = besoins(st);
+  return `<div class="card afl"><h3>🎯 Repères AFL1 · CA4</h3>
+    ${A.petit ? `<p class="afl-warn">⚠️ Seulement ${st.n} frappes : observe au moins ${CFG.minFrappes} frappes pour un indice fiable.</p>` : ''}
+    <div class="afl-row">${deg(A.eje)}<div><b>Espace de jeu exploité</b><small>${esc(A.ejeTxt)} · ${esc(DEG[A.eje])}</small></div></div>
+    <div class="afl-row">${deg(A.traj.d)}<div><b>Trajectoires</b><small>${esc(A.traj.txt)}</small></div></div>
+    <div class="afl-row">${deg(A.eff.d)}<div><b>Efficacité</b><small>${esc(A.eff.txt)}</small></div></div>
+    <p class="afl-note">Indices à croiser avec ton observation du déplacement, du replacement et de la frappe.</p>
+    ${B.length ? `<h3>🧭 Pistes de travail</h3>${B.map(([f, t]) => `<div class="need"><span class="fam">${esc(f)}</span>${esc(t)}</div>`).join('')}` : ''}</div>`;
 }
 /* joueurs : regroupement des observations par classe + prénom */
 function players(){
@@ -247,16 +290,16 @@ function resultCourt(sh, filt){
       <text x="${C.NET + (i + .5) * dx}" y="${C.SI + (j + .5) * dy + 14}">${p}%</text>`; }).join('')).join('') : '';
   return `<svg class="res-svg" viewBox="${-C.M} ${-C.M} ${C.L + 2 * C.M} ${C.W + 2 * C.M}">${SVG_DEFS}${courtSVG({ hl:true })}
     <g class="zcells">${cells}</g><g stroke="#fff" stroke-width="3" stroke-dasharray="14 12" opacity=".8">${grid}</g>
-    ${st.hull.length >= 3 ? `<polygon points="${ptsAttr(st.hull)}" fill="#13306B" fill-opacity=".14" stroke="#13306B" stroke-width="7" stroke-linejoin="round"/>` : ''}
+    ${st.hull.length >= 3 ? `<polygon points="${ptsAttr(st.hull)}" fill="#000091" fill-opacity=".14" stroke="#000091" stroke-width="7" stroke-linejoin="round"/>` : ''}
     <g>${list.map(s => shotDot(s)).join('')}</g>
-    <g class="pl-mark" transform="translate(150 ${C.W / 2})"><circle r="46" fill="#13306B"/><text y="17" fill="#fff">🏸</text></g></svg>`;
+    <g class="pl-mark" transform="translate(150 ${C.W / 2})"><circle r="46" fill="#000091"/><text y="17" fill="#fff">🏸</text></g></svg>`;
 }
 function bar(label, v, tot, c){ const p = pct(v, tot); return `<div class="sbar"><span class="sl">${label}</span><span class="sb"><i style="width:${p}%;background:${c}"></i></span><b>${p}%</b><small>${v}</small></div>`; }
 function statPanel(sh){
   const st = stats(sh);
   return `<div class="kpis"><div class="kpi"><b>${st.n}</b><span>🏸 frappes</span></div><div class="kpi"><b>${st.esp}%</b><span>📐 espace</span></div>
       <div class="kpi"><b>${st.zones}/9</b><span>▦ zones</span></div><div class="kpi"><b>${st.win}</b><span>⭐ points</span></div><div class="kpi"><b>${st.out + st.net}</b><span>✖ fautes</span></div></div>
-    <h3>Trajectoires</h3>${TYPES.map(T => bar(T.nom, st.t[T.id], st.n, T.c)).join('')}
+    <h3>Trajectoires</h3>${TYPES.map(T => bar(`${T.nom} <small>${T.trajet}</small>`, st.t[T.id], st.n, T.c)).join('')}
     <h3>Profondeur</h3>${DEPTH.map((d, i) => bar(d, st.dep[i], st.nin, ['#86DC96', '#3FB65C', '#0B4F1C'][i])).join('')}
     <h3>Largeur</h3>${WIDTH.map((d, i) => bar(d, st.wid[i], st.nin, ['#5EBA92', '#2C9468', '#5EBA92'][i])).join('')}
     <h3>Fautes</h3>${bar('Dehors', st.out, st.n, '#E8403B')}${bar('Filet', st.net, st.n, '#8A2BE2')}`;
@@ -352,18 +395,18 @@ function viewResults(){
   if (R.tab === 'classe') return tabs + clsSel + classTable(list);
   const P = list.find(p => p.key === R.key);
   const chips = `<div class="filters players">${list.map(p => `<button class="chip ${p.key === R.key ? 'on' : ''}" data-action="resKey" data-k="${esc(p.key)}">${esc(p.j)}${R.cls == null && cls.length > 1 ? ` <small>${esc(p.c)}</small>` : ''} <small>${p.sh.length}</small></button>`).join('')}</div>`;
-  const F = [['all', 'Tout', '#13306B'], ...TYPES.map(T => [T.id, T.nom, T.c]), ['win', '⭐ Points', '#B8860B'], ['flt', '✖ Fautes', '#E8403B']];
+  const F = [['all', 'Tout', '#000091'], ...TYPES.map(T => [T.id, T.nom, T.c]), ['win', '⭐ Points', '#B8860B'], ['flt', '✖ Fautes', '#E8403B']];
   const filt = `<div class="filters">${F.map(([k, l, c]) => `<button class="chip ${R.f === k ? 'on' : ''}" data-action="resF" data-f="${k}" style="--c:${c}">${l}</button>`).join('')}</div>`;
   return `${tabs}${clsSel}${chips}
     <div class="res-grid"><div class="card res-court"><div class="res-title"><b>${esc(P.j)}</b>${P.c ? ` · ${esc(P.c)}` : ''}${P.obsv.size ? ` · 👀 ${esc([...P.obsv].join(', '))}` : ''}
       ${prof ? icoBtn('🗑', 'Supprimer ce joueur', `data-action="delPlayer" data-k="${esc(P.key)}"`, 'small') : ''}</div>${filt}${resultCourt(P.sh, R.f)}</div>
-    <div class="card res-stats">${statPanel(P.sh)}</div></div>`;
+    <div class="res-side"><div class="card res-stats">${statPanel(P.sh)}</div>${aflPanel(stats(P.sh))}</div></div>`;
 }
 function classTable(list){
   return `<div class="card scroll-x"><table class="tbl"><thead><tr><th>Joueur</th><th>🏸</th>${TYPES.map(T => `<th style="color:${T.c}">${T.nom}</th>`).join('')}
-    <th>Avant</th><th>Milieu</th><th>Fond</th><th>📐 Espace</th><th>▦ Zones</th><th>⭐</th><th>✖</th></tr></thead><tbody>
+    <th>Avant</th><th>Milieu</th><th>Fond</th><th>📐 Espace</th><th>▦ Zones</th><th>⭐</th><th>✖</th><th>EJE</th></tr></thead><tbody>
     ${list.map(p => { const s = stats(p.sh); return `<tr data-action="resKey" data-k="${esc(p.key)}" data-tab="joueur"><td><b>${esc(p.j)}</b>${p.c ? ` <small>${esc(p.c)}</small>` : ''}</td><td>${s.n}</td>
-      ${TYPES.map(T => `<td>${pct(s.t[T.id], s.n)}%</td>`).join('')}${s.dep.map(v => `<td>${pct(v, s.nin)}%</td>`).join('')}<td>${s.esp}%</td><td>${s.zones}/9</td><td>${s.win}</td><td>${s.out + s.net}</td></tr>`; }).join('')}
+      ${TYPES.map(T => `<td>${pct(s.t[T.id], s.n)}%</td>`).join('')}${s.dep.map(v => `<td>${pct(v, s.nin)}%</td>`).join('')}<td>${s.esp}%</td><td>${s.zones}/9</td><td>${s.win}</td><td>${s.out + s.net}</td><td><span class="deg d${afl1(s).eje}">${afl1(s).eje}</span></td></tr>`; }).join('')}
     </tbody></table></div>`;
 }
 
@@ -457,12 +500,14 @@ function exportExcel(){
   const P = players().filter(p => UI.res.cls == null || p.c === UI.res.cls);
   const rows = [];
   P.forEach(p => p.sh.forEach((s, i) => { const [d, w] = zoneOf(s);
-    rows.push({ Classe:p.c, Joueur:p.j, 'N°':i + 1, Trajectoire:typeOf(s.t).trajet, Frappe:typeOf(s.t).nom, 'Fin de l\'échange':s.p ? 'Oui (point)' : 'Non',
+    rows.push({ Classe:p.c, Joueur:p.j, 'N°':i + 1, Trajectoire:typeOf(s.t).nom, Hauteur:typeOf(s.t).trajet, Doigts:typeOf(s.t).doigts, 'Fin de l\'échange':s.p ? 'Oui (point)' : 'Non',
       Résultat:FAULT_N[s.f], Profondeur:s.f ? '' : DEPTH[d], Largeur:s.f ? '' : WIDTH[w], 'x (m)':+(s.x / 100).toFixed(2), 'y (m)':+(s.y / 100).toFixed(2) }); }));
   const syn = P.map(p => { const s = stats(p.sh), o = { Classe:p.c, Joueur:p.j, Observateurs:[...p.obsv].join(', '), Frappes:s.n };
     TYPES.forEach(T => { o[T.nom + ' %'] = pct(s.t[T.id], s.n); });
     DEPTH.forEach((d, i) => { o[d + ' %'] = pct(s.dep[i], s.nin); }); WIDTH.forEach((d, i) => { o[d + ' %'] = pct(s.wid[i], s.nin); });
-    Object.assign(o, { 'Espace couvert %':s.esp, 'Zones utilisées /9':s.zones, 'Points gagnants':s.win, 'Fautes dehors':s.out, 'Fautes filet':s.net }); return o; });
+    const A = afl1(s);
+    Object.assign(o, { 'Espace couvert %':s.esp, 'Volants au centre %':s.centres, 'Zones utilisées /9':s.zones, 'Points gagnants':s.win, 'Fautes dehors':s.out, 'Fautes filet':s.net,
+      'Indice EJE (degré)':A.eje, 'Indice trajectoires (degré)':A.traj.d, 'Indice efficacité (degré)':A.eff.d, 'Pistes de travail':besoins(s).map(b => b[1]).join(' · ') }); return o; });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(syn), 'Synthèse');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Frappes');
@@ -477,11 +522,11 @@ const ACT = {
   fullscreen: async () => { try { if (!document.fullscreenElement) { await document.documentElement.requestFullscreen(); try { await screen.orientation.lock('landscape'); } catch(e){} } else await document.exitFullscreen(); } catch(e){ toast('⛶ ✖'); } },
   startPane: d => { const side = d.side, j = ($('#j-' + side) || {}).value || '', o = ($('#o-' + side) || {}).value || '';
     if (!j.trim()) { toast('🏸 Prénom du joueur observé'); const i = $('#j-' + side); if (i) i.focus(); return; }
-    ROOT.panes[side] = newObs(j, o); PANES[side].pending = null; save(); refreshPane(side); },
+    ROOT.panes[side] = newObs(j, o); save(); refreshPane(side); },
   newPlayer: async d => { const o = paneObs(d.side);
     if (o && !o.sh.length) delete ROOT.obs[o.id];
-    ROOT.panes[d.side] = null; PANES[d.side].pending = null; save(); refreshPane(d.side); bindForms(); },
-  undo: d => { const P = PANES[d.side], o = paneObs(d.side); if (P.pending) P.pending = null; else if (o && o.sh.length) { o.sh.pop(); o.u = Date.now(); o.s = 0; save(); }
+    ROOT.panes[d.side] = null; save(); refreshPane(d.side); bindForms(); },
+  undo: d => { const P = PANES[d.side], o = paneObs(d.side); if (o && o.sh.length) { o.sh.pop(); o.u = Date.now(); o.s = 0; save(); }
     P.msg = ''; refreshPane(d.side); },
   mirror: d => { ROOT.mir[d.side] = !ROOT.mir[d.side]; save(); refreshPane(d.side); },
   resTab: d => { UI.res.tab = d.t; render(); },

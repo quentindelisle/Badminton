@@ -2,18 +2,19 @@
 
 Appli EPS hors ligne pour tablettes (PWA) · éléments du kit N'EPS 1.7 · by Quentin Delisle
 
-Leçon initiale de badminton : diagnostic des espaces de jeu utilisés par l'élève.
+Nuage de points : diagnostic de l'espace de jeu réellement utilisé par l'élève contre un adversaire de niveau proche (CA4).
 
 - Tablette en paysage, **deux observateurs en même temps** (un demi-écran chacun, ⇄ pour mettre le joueur à gauche ou à droite).
-- Chaque observateur saisit le prénom du joueur observé (et le sien), puis pour chaque frappe :
-  1. **dessine au doigt la trajectoire** dans la vue de profil : descendante = **Attaque**, plate = **Neutre**, montante = **Dégagé** ;
-  2. **touche le terrain** là où le volant arrive. Hors des lignes de simple (couloir intérieur, ligne de fond) = faute dehors ; dans son propre camp = faute filet.
-  - **1 doigt** : frappe qui fait durer l'échange · **2 doigts** (pendant le tracé ou la touche) : frappe qui donne le point.
+- Chaque observateur saisit le prénom du joueur observé (et le sien), puis pour chaque frappe **touche le terrain là où le volant arrive** :
+  - **1 doigt** = trajectoire **Défensive** (qui monte) · **2 doigts** = **Neutre** (à plat) · **3 doigts** = **Offensive** (qui descend) ;
+  - **appui long** (doigts gardés posés) = la frappe **donne le point** ⭐ ;
+  - hors des lignes de simple = faute dehors ; dans la bande de son propre camp = faute filet ; glisser le doigt annule le geste.
 - Élève : 📊 bilan des observations de la tablette, 📤 envoi par QR (ou fichier) à l'enseignant, 📷 réception de la séance.
 - Enseignant : 📲 envoi de la séance (classe, code, adresse de l'appli), 📥 récupération des QR, 📊 résultats par joueur
   (nuage de points, zones avant / milieu / fond × gauche / centre / droite, espace couvert, trajectoires, points, fautes) et par classe, export Excel, sauvegarde.
+- Bilan : **repères AFL1** du référentiel CA4 (espace de jeu exploité, trajectoires, efficacité, en degrés 1 à 4) et **pistes de travail** rangées par familles de situations BadSitu.
 
-Seuils de lecture du tracé et couleurs : `activite.js`. Code enseignant par défaut : 0000.
+Couleurs, durée de l'appui long et seuils des repères AFL1 : `activite.js`. Code enseignant par défaut : 0000.
 
 ## Mise en ligne : GitHub → La Forge (groupe N'EPS)
 
