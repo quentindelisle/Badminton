@@ -4,12 +4,13 @@ Appli EPS hors ligne pour tablettes (PWA) · éléments du kit N'EPS 1.7 · by Q
 
 Nuage de points : diagnostic de l'espace de jeu réellement utilisé par l'élève contre un adversaire de niveau proche (CA4).
 
-- Tablette en paysage, **deux observateurs en même temps** (un demi-écran chacun, ⇄ pour mettre le joueur à gauche ou à droite).
+- Paysage en priorité. **1 ou 2 observateurs** au choix (bouton 👤 / 👥) : 2 sur tablette (un demi-écran chacun), 1 sur téléphone (terrain en plein écran). ⇄ met le joueur à gauche ou à droite.
+- **Liste de la classe importée depuis Excel** (export Pronote « Élève », ou colonnes Nom, Prénom, Classe) : joueur et observateur se choisissent dans la liste. L'enseignant peut l'envoyer aux tablettes avec le QR de la séance.
 - Chaque observateur saisit le prénom du joueur observé (et le sien), puis pour chaque frappe **touche le terrain là où le volant arrive** :
   - **1 doigt** = trajectoire **Défensive** (qui monte) · **2 doigts** = **Neutre** (à plat) · **3 doigts** = **Offensive** (qui descend) ;
   - **appui long** (doigts gardés posés) = la frappe **donne le point** ⭐ ;
   - hors des lignes de simple = faute dehors ; dans la bande de son propre camp = faute filet ; glisser le doigt annule le geste.
-- Élève : 📊 bilan des observations de la tablette, 📤 envoi par QR (ou fichier) à l'enseignant, 📷 réception de la séance.
+- Élève : 📊 statistiques des observations de la tablette, avec **chaque fiche d'observation conservée** et consultable seule, 📤 envoi par QR (ou fichier) à l'enseignant, 📷 réception de la séance.
 - Enseignant : 📲 envoi de la séance (classe, code, adresse de l'appli), 📥 récupération des QR, 📊 résultats par joueur
   (nuage de points, zones avant / milieu / fond × gauche / centre / droite, espace couvert, trajectoires, points, fautes) et par classe, export Excel, sauvegarde.
 - Bilan : **repères AFL1** du référentiel CA4 (espace de jeu exploité, trajectoires, efficacité, en degrés 1 à 4) et **pistes de travail** rangées par familles de situations BadSitu.
