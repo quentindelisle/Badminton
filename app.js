@@ -22,9 +22,17 @@ let ROOT;
 function loadRoot(){
   try { ROOT = JSON.parse(localStorage.getItem(ROOT_KEY) || 'null'); } catch(e){ ROOT = null; }
   ROOT = Object.assign({ role:null, pin:'0000', appUrl:'', seance:null, obs:{}, panes:{ g:null, d:null }, mir:{ g:false, d:true }, roster:{}, duo:null }, ROOT || {});
-  ROOT.roster = ROOT.roster || {};
+  ROOT.roster = normRoster(ROOT.roster || {});
   ROOT.panes = Object.assign({ g:null, d:null }, ROOT.panes); ROOT.mir = Object.assign({ g:false, d:true }, ROOT.mir);
 }
+/* Liste de classe : { classe: [ { n:'Nom Prénom', s:'F' | 'G' | '' } ] } (les anciennes listes de noms sont converties) */
+function normRoster(R){
+  Object.keys(R).forEach(c => { R[c] = (R[c] || []).map(x => typeof x === 'string' ? { n:x, s:'' } : { n:String(x.n || ''), s:x.s === 'F' || x.s === 'G' ? x.s : '' }).filter(x => x.n); });
+  return R;
+}
+const sexOf = (c, name) => { const k = normName(name); const e = (ROOT.roster[c] || []).find(x => normName(x.n) === k)
+  || Object.values(ROOT.roster).flat().find(x => normName(x.n) === k); return e ? e.s : ''; };
+const SEX = { F:'F', G:'G', '':'' };   // F = fille, G = garçon
 function save(){ try { localStorage.setItem(ROOT_KEY, JSON.stringify(ROOT)); } catch(e){ toast('⚠️ Mémoire pleine'); } }
 const UI = { view:'home', unlocked:false, res:{ cls:null, key:null, f:'all', tab:'joueur' } };
 const isProf = () => ROOT.role === 'prof' && UI.unlocked;
@@ -127,21 +135,43 @@ function paneClass(side){
 }
 const importBtn = (txt = 'Importer la liste de la classe (Excel)') => `<label class="btn small imp-btn" aria-label="${txt}" title="${txt}">📥 ${txt}<input type="file" accept=".xlsx,.xls,.ods,.csv" hidden onchange="ACT.importRoster(this)"></label>`;
 function paneNameForm(side){
-  const cur = paneClass(side), cls = rosterClasses();
+  const cur = paneClass(side), P = PANES[side];
   let fields;
   if (cur) {
-    const seen = new Set(players().filter(p => p.c === cur).map(p => normName(p.j)));
-    const opts = first => `<option value="">${first}</option>` + ROOT.roster[cur].map(n => `<option value="${esc(n)}">${seen.has(normName(n)) ? '✓ ' : ''}${esc(n)}</option>`).join('');
-    fields = `${cls.length > 1 ? `<label>🏫 Classe<select id="c-${side}" onchange="PANES['${side}'].cls=this.value;refreshPane('${side}')">${cls.map(c => `<option ${c === cur ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : `<div class="cls-one">🏫 ${esc(cur)} <small>${ROOT.roster[cur].length} élèves</small></div>`}
-    <label>🏸 Joueur observé<select id="j-${side}">${opts('— choisir —')}</select></label>
-    <label>👀 Observateur<select id="o-${side}">${opts('—')}</select></label>`;
+    const pick = (k, label, empty) => { const v = P[k === 'j' ? 'pj' : 'po'];
+      return `<div class="pick-row"><span class="lbl">${label}</span><button class="pick-btn ${v ? 'on' : ''}" data-action="pick" data-side="${side}" data-k="${k}">${v ? `${SEX[sexOf(cur, v)] ? `<i class="sx ${sexOf(cur, v)}">${SEX[sexOf(cur, v)]}</i>` : ''}${esc(v)}` : empty}</button></div>`; };
+    fields = `${pick('j', '🏸 Joueur observé', 'Choisir l\'élève')}${pick('o', '👀 Observateur', 'Choisir (facultatif)')}`;
   } else {
     fields = `<label>🏸 Joueur observé<input id="j-${side}" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="30"></label>
     <label>👀 Observateur<input id="o-${side}" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="go" maxlength="30"></label>`;
   }
   return `<div class="pane-form">${fields}
     <div class="form-legend">Touche le terrain là où le volant arrive :${legend()}</div>
-    <div class="form-btns"><button class="btn primary big" data-action="startPane" data-side="${side}" aria-label="Commencer" title="Commencer">▶</button>${importBtn(cur ? 'Autre liste' : undefined)}</div></div>`;
+    <div class="form-btns"><button class="btn primary big" data-action="startPane" data-side="${side}" aria-label="Commencer" title="Commencer">▶</button>${cur ? '' : importBtn()}</div></div>`;
+}
+/* Fenêtre de choix : un bouton par élève de la liste */
+function pickModal(side, k){
+  const P = PANES[side], cur = paneClass(side), cls = rosterClasses(); if (!cur) return;
+  const seen = new Set(players(true).filter(p => p.c === cur && p.sh.length).map(p => normName(p.j)));
+  const other = normName(P[k === 'j' ? 'po' : 'pj'] || '');
+  const btns = ROOT.roster[cur].map(x => { const dis = normName(x.n) === other;
+    return `<button class="st-btn ${x.s}" data-action="pickSet" data-side="${side}" data-k="${k}" data-v="${esc(x.n)}" ${dis ? 'disabled' : ''}>${SEX[x.s] ? `<i class="sx ${x.s}">${SEX[x.s]}</i>` : ''}<span>${esc(x.n)}</span>${k === 'j' && seen.has(normName(x.n)) ? '<b class="seen">✓</b>' : ''}</button>`; }).join('');
+  modal(`<div class="pick-head"><h2>${k === 'j' ? '🏸 Joueur observé' : '👀 Observateur'}</h2>
+      ${cls.length > 1 ? `<div class="filters">${cls.map(c => `<button class="chip ${c === cur ? 'on' : ''}" data-action="pickCls" data-side="${side}" data-k="${k}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}</div>
+    <div class="st-grid">${btns}</div>
+    <div class="btn-row spread" style="margin-top:12px">${k === 'o' ? `<button class="btn ghost" data-action="pickSet" data-side="${side}" data-k="o" data-v="">Personne</button>` : '<span></span>'}
+      <span class="btn-row">${isProf() ? icoBtn('✎', 'Modifier la liste de la classe', `data-action="editRoster" data-c="${esc(cur)}"`, 'small') : ''}${importBtn('Autre liste (Excel)')}<button class="btn" data-action="closeModal">Fermer</button></span></div>`, { wide:true });
+}
+/* Édition de la liste : garçon / fille, supprimer, ajouter un élève */
+function rosterModal(c){
+  const L = ROOT.roster[c] || [];
+  modal(`<h2>👥 ${esc(c)} <small class="muted">${L.length} élèves · F ${L.filter(x => x.s === 'F').length} · G ${L.filter(x => x.s === 'G').length}</small></h2>
+    ${L.some(x => !x.s) ? '<p class="afl-warn">Touche F (fille) ou G (garçon) quand le fichier ne le dit pas.</p>' : ''}
+    <div class="ro-list">${L.map((x, i) => `<div class="ro-row"><span>${esc(x.n)}</span>
+      <button class="sx-btn F ${x.s === 'F' ? 'on' : ''}" data-action="rsSex" data-c="${esc(c)}" data-i="${i}" data-s="F" aria-label="Fille" title="Fille">F</button>
+      <button class="sx-btn G ${x.s === 'G' ? 'on' : ''}" data-action="rsSex" data-c="${esc(c)}" data-i="${i}" data-s="G" aria-label="Garçon" title="Garçon">G</button>
+      ${icoBtn('🗑', 'Retirer ' + esc(x.n) + ' de la liste', `data-action="rsDel" data-c="${esc(c)}" data-i="${i}"`, 'small')}</div>`).join('')}</div>
+    <div class="btn-row spread" style="margin-top:12px">${icoBtn('＋', 'Ajouter un élève', `data-action="rsAdd" data-c="${esc(c)}"`)}<button class="btn primary" data-action="rsDone">OK</button></div>`, { wide:true });
 }
 function paneHTML(side){
   const o = paneObs(side);
@@ -292,14 +322,21 @@ function aflPanel(st){
     <p class="afl-note">Indices à croiser avec ton observation du déplacement, du replacement et de la frappe.</p>
     ${B.length ? `<h3>🧭 Pistes de travail</h3>${B.map(([f, t]) => `<div class="need"><span class="fam">${esc(f)}</span>${esc(t)}</div>`).join('')}` : ''}</div>`;
 }
-/* joueurs : regroupement des observations par classe + prénom */
-function players(){
-  const map = {};
-  Object.values(ROOT.obs).forEach(o => { if (!o.sh.length) return; const key = (o.c || '') + '|' + normName(o.j);
-    const P = map[key] = map[key] || { key, c:o.c || '', j:o.j, obsv:new Set(), sh:[], obs:[] };
-    P.sh.push(...o.sh); P.obs.push(o.id); if (o.o) P.obsv.add(o.o); });
+/* joueurs : regroupement des observations par classe + nom ; en mode prof, tous les élèves des listes
+   et tous les observateurs ont aussi leur fiche (travail de partenaire d'entraînement) */
+function players(all = isProf()){
+  const map = {}, get = (c, j) => { const key = (c || '') + '|' + normName(j);
+    return map[key] = map[key] || { key, c:c || '', j:capName(j), obsv:new Set(), sh:[], obs:[], part:[] }; };
+  Object.values(ROOT.obs).forEach(o => { if (!o.sh.length) return;
+    const P = get(o.c, o.j); P.sh.push(...o.sh); P.obs.push(o.id); if (o.o) P.obsv.add(o.o);
+    if (o.o) { if (all || map[(o.c || '') + '|' + normName(o.o)]) get(o.c, o.o).part.push(o.id); } });
+  if (all) Object.entries(ROOT.roster).forEach(([c, L]) => L.forEach(x => get(c, x.n)));
+  Object.values(map).forEach(P => { P.s = sexOf(P.c, P.j); });
+  /* en mode élève, le travail d'observateur est compté pour les joueurs déjà présents */
+  if (!all) Object.values(ROOT.obs).forEach(o => { if (!o.sh.length || !o.o) return; const P = map[(o.c || '') + '|' + normName(o.o)]; if (P && !P.part.includes(o.id)) P.part.push(o.id); });
   return Object.values(map).sort((a, b) => a.j.localeCompare(b.j, 'fr'));
 }
+const partStats = P => { const L = P.part.map(id => ROOT.obs[id]).filter(Boolean); return { n:L.length, sh:L.reduce((t, o) => t + o.sh.length, 0), list:L }; };
 const classes = () => [...new Set(players().map(p => p.c))].sort((a, b) => a.localeCompare(b, 'fr'));
 
 function resultCourt(sh, filt){
@@ -325,6 +362,8 @@ function statPanel(sh){
     <h3>Largeur</h3>${WIDTH.map((d, i) => bar(d, st.wid[i], st.nin, ['#5EBA92', '#2C9468', '#5EBA92'][i])).join('')}
     <h3>Fautes</h3>${bar('Dehors', st.out, st.n, '#E8403B')}${bar('Filet', st.net, st.n, '#8A2BE2')}`;
 }
+
+const fdate = o => { const d = new Date(o.d); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }); };
 
 /* ---------------- Écrans ---------------- */
 const icoBtn = (ico, label, attrs = '', cls = '') => `<button class="btn ico-btn ${cls}" ${attrs} aria-label="${label}" title="${label}">${ico}</button>`;
@@ -422,21 +461,25 @@ function viewResults(){
   const fiches = P.obs.map(id => ROOT.obs[id]).filter(Boolean).sort((a, b) => (a.d || '').localeCompare(b.d || ''));
   if (R.o && !fiches.some(o => o.id === R.o)) R.o = null;
   const F1 = R.o ? ROOT.obs[R.o] : null, sh = F1 ? F1.sh : P.sh;
-  const fdate = o => { const d = new Date(o.d); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }); };
   const ficheChips = `<div class="filters fiches"><b>📄</b><button class="chip ${!R.o ? 'on' : ''}" data-action="resO" data-o="">Toutes les fiches <small>${fiches.length}</small></button>${fiches.map(o => `<button class="chip ${R.o === o.id ? 'on' : ''}" data-action="resO" data-o="${o.id}">${fdate(o)}${o.o ? ` <small>👀 ${esc(o.o)}</small>` : ''} <small>${o.sh.length}</small></button>`).join('')}</div>`;
-  const chips = `<div class="filters players">${list.map(p => `<button class="chip ${p.key === R.key ? 'on' : ''}" data-action="resKey" data-k="${esc(p.key)}">${esc(p.j)}${R.cls == null && cls.length > 1 ? ` <small>${esc(p.c)}</small>` : ''} <small>${p.sh.length}</small></button>`).join('')}</div>`;
+  const chips = `<div class="filters players">${list.map(p => `<button class="chip ${p.key === R.key ? 'on' : ''}" data-action="resKey" data-k="${esc(p.key)}">${SEX[p.s] ? `<i class="sx ${p.s}">${SEX[p.s]}</i>` : ''}${esc(p.j)}${R.cls == null && cls.length > 1 ? ` <small>${esc(p.c)}</small>` : ''} <small>${p.sh.length}</small></button>`).join('')}</div>`;
   const F = [['all', 'Tout', '#000091'], ...TYPES.map(T => [T.id, T.nom, T.c]), ['win', '⭐ Points', '#B8860B'], ['flt', '✖ Fautes', '#E8403B']];
   const filt = `<div class="filters">${F.map(([k, l, c]) => `<button class="chip ${R.f === k ? 'on' : ''}" data-action="resF" data-f="${k}" style="--c:${c}">${l}</button>`).join('')}</div>`;
   return `${tabs}${clsSel}${chips}${ficheChips}
     <div class="res-grid"><div class="card res-court"><div class="res-title"><b>${esc(P.j)}</b>${P.c ? ` · ${esc(P.c)}` : ''}${F1 ? ` · 📄 ${fdate(F1)}${F1.o ? ` · 👀 ${esc(F1.o)}` : ''}` : P.obsv.size ? ` · 👀 ${esc([...P.obsv].join(', '))}` : ''}
       ${prof && F1 ? icoBtn('🗑', 'Supprimer cette fiche', `data-action="delFiche" data-o="${F1.id}"`, 'small') : ''}${prof && !F1 ? icoBtn('🗑', 'Supprimer ce joueur', `data-action="delPlayer" data-k="${esc(P.key)}"`, 'small') : ''}</div>${filt}${resultCourt(sh, R.f)}</div>
-    <div class="res-side"><div class="card res-stats">${statPanel(sh)}</div>${aflPanel(stats(sh))}</div></div>`;
+    <div class="res-side">${partCard(P)}${sh.length ? `<div class="card res-stats">${statPanel(sh)}</div>${aflPanel(stats(sh))}` : '<div class="card center muted">Pas encore d\'observation de son jeu.</div>'}</div></div>`;
+}
+function partCard(P){
+  const S = partStats(P);
+  return `<div class="card part"><h3>🤝 Partenaire d'entraînement</h3><div class="part-k"><b>${S.n}</b><span>fiche${S.n > 1 ? 's' : ''} observée${S.n > 1 ? 's' : ''}</span><b>${S.sh}</b><span>frappes saisies</span></div>
+    ${S.list.length ? `<div class="part-l">${S.list.sort((a, b) => (a.d || '').localeCompare(b.d || '')).map(o => `<span>${fdate(o)} · 🏸 ${esc(o.j)} <small>${o.sh.length}</small></span>`).join('')}</div>` : ''}</div>`;
 }
 function classTable(list){
   return `<div class="card scroll-x"><table class="tbl"><thead><tr><th>Joueur</th><th>🏸</th>${TYPES.map(T => `<th style="color:${T.c}">${T.nom}</th>`).join('')}
-    <th>Avant</th><th>Milieu</th><th>Fond</th><th>📐 Espace</th><th>▦ Zones</th><th>⭐</th><th>✖</th><th>EJE</th></tr></thead><tbody>
-    ${list.map(p => { const s = stats(p.sh); return `<tr data-action="resKey" data-k="${esc(p.key)}" data-tab="joueur"><td><b>${esc(p.j)}</b>${p.c ? ` <small>${esc(p.c)}</small>` : ''}</td><td>${s.n}</td>
-      ${TYPES.map(T => `<td>${pct(s.t[T.id], s.n)}%</td>`).join('')}${s.dep.map(v => `<td>${pct(v, s.nin)}%</td>`).join('')}<td>${s.esp}%</td><td>${s.zones}/9</td><td>${s.win}</td><td>${s.out + s.net}</td><td><span class="deg d${afl1(s).eje}">${afl1(s).eje}</span></td></tr>`; }).join('')}
+    <th>Avant</th><th>Milieu</th><th>Fond</th><th>📐 Espace</th><th>▦ Zones</th><th>⭐</th><th>✖</th><th>EJE</th><th>📄 Fiches</th><th>🤝 Partenaire</th></tr></thead><tbody>
+    ${list.map(p => { const s = stats(p.sh); return `<tr data-action="resKey" data-k="${esc(p.key)}" data-tab="joueur"><td>${SEX[p.s] ? `<i class="sx ${p.s}">${SEX[p.s]}</i> ` : ''}<b>${esc(p.j)}</b>${p.c ? ` <small>${esc(p.c)}</small>` : ''}</td><td>${s.n}</td>
+      ${TYPES.map(T => `<td>${pct(s.t[T.id], s.n)}%</td>`).join('')}${s.dep.map(v => `<td>${pct(v, s.nin)}%</td>`).join('')}<td>${s.esp}%</td><td>${s.zones}/9</td><td>${s.win}</td><td>${s.out + s.net}</td><td>${s.n ? `<span class="deg d${afl1(s).eje}">${afl1(s).eje}</span>` : '—'}</td><td>${p.obs.length}</td><td>${partStats(p).n} <small>(${partStats(p).sh} 🏸)</small></td></tr>`; }).join('')}
     </tbody></table></div>`;
 }
 
@@ -464,7 +507,7 @@ function mergePacket(p){
   }
   if (p.k === 'S') {
     ROOT.seance = { c:p.c || '', s:p.s || '', at:Date.now() }; if (p.pin) ROOT.pin = p.pin; if (p.url) ROOT.appUrl = p.url;
-    if (Array.isArray(p.r) && p.r.length) ROOT.roster[p.c || ''] = p.r;
+    if (Array.isArray(p.r) && p.r.length) { ROOT.roster[p.c || ''] = p.r; normRoster(ROOT.roster); }
     Object.values(ROOT.obs).forEach(o => { if (!o.c && !o.sh.length) { o.c = p.c || ''; o.k = p.s || ''; } });
     Object.values(ROOT.panes).forEach(id => { const o = ROOT.obs[id]; if (o && !o.c) { o.c = p.c || ''; o.k = p.s || ''; } });
     save(); return { seance:true };
@@ -498,7 +541,7 @@ function viewPRecup(){
   const P = players();
   return `<div class="recup-grid"><div><div id="scan-area"></div>
       <div class="btn-row" style="justify-content:center;margin-top:12px"><label class="btn">📂 Importer un fichier<input type="file" id="file-sync" accept=".json,application/json" hidden></label></div></div>
-    <div class="card" id="recup-list">${recupList(P)}</div></div>`;
+    <div class="card" id="recup-list">${recupList()}</div></div>`;
 }
 /* Import d'une liste de classe : Excel (.xlsx, .xls, .ods) ou CSV.
    Colonnes reconnues : Nom + Prénom, ou Élève / Nom Prénom (export Pronote), et Classe si présente. */
@@ -507,10 +550,11 @@ function parseRoster(rows){
   let hi = -1, h = [];
   for (let i = 0; i < Math.min(10, rows.length); i++) {
     const r = rows[i].map(N);
-    if (r.some(x => /^(nom|prenom|eleve|eleves|nom prenom|nom et prenom|nom complet|identite|classe)$/.test(x))) { hi = i; h = r; break; }
+    if (r.some(x => /^(nom|prenom|eleve|eleves|nom prenom|nom et prenom|nom complet|identite|classe|sexe|genre)$/.test(x))) { hi = i; h = r; break; }
   }
   const ix = re => h.findIndex(x => re.test(x));
-  const iFull = ix(/^(eleve|eleves|nom prenom|nom et prenom|nom complet|identite)$/), iNom = ix(/^nom( de famille)?$/), iPre = ix(/^prenom/), iCls = ix(/^(classe|groupe|division)/);
+  const iFull = ix(/^(eleve|eleves|nom prenom|nom et prenom|nom complet|identite)$/), iNom = ix(/^nom( de famille)?$/), iPre = ix(/^prenom/), iCls = ix(/^(classe|groupe|division)/), iSex = ix(/^(sexe|genre|sex|f g|g f|m f|f m)$/);
+  const sx = v => { v = N(v); return /^(f|fille|feminin|femme|female)$/.test(v) ? 'F' : /^(g|m|h|garcon|masculin|homme|male)$/.test(v) ? 'G' : ''; };
   const out = [];
   rows.slice(hi + 1).forEach(r => {
     const t = k => String(r[k] ?? '').trim();
@@ -520,13 +564,14 @@ function parseRoster(rows){
     else if (iNom >= 0) name = capName(t(iNom));
     else { const cells = r.map(String).map(x => x.trim()).filter(x => x && !/^[\d\s\/.:-]+$/.test(x)); name = capName(cells.slice(0, 2).join(' ')); }
     if (!name || /^[\d\s]+$/.test(name)) return;
-    out.push({ n:name, c:iCls >= 0 ? t(iCls) : '' });
+    out.push({ n:name, c:iCls >= 0 ? t(iCls) : '', s:iSex >= 0 ? sx(r[iSex]) : '' });
   });
   return out;
 }
-const recupList = P => `<h3>👤 ${P.length}</h3>${P.map(p => `<div class="rl"><b>${esc(p.j)}</b> <small>${esc(p.c)}</small><span>🏸 ${p.sh.length}</span></div>`).join('')}`;
+const recupList = () => { const L = Object.values(ROOT.obs).filter(o => o.sh.length).sort((a, b) => (b.u || 0) - (a.u || 0));
+  return `<h3>📄 ${L.length} fiche${L.length > 1 ? 's' : ''}</h3>${L.map(o => `<div class="rl"><b>${esc(o.j)}</b> <small>${esc(o.c)} · ${fdate(o)}${o.o ? ' · 👀 ' + esc(o.o) : ''}</small><span>🏸 ${o.sh.length}</span></div>`).join('')}`; };
 function afterPRecup(){
-  startScan($('#scan-area'), ['R'], async p => { const r = mergePacket(p); toast(`✓ ${r.n} 👤 (${r.nw} nouv.)`); const l = $('#recup-list'); if (l) l.innerHTML = recupList(players()); return 'continue'; });
+  startScan($('#scan-area'), ['R'], async p => { const r = mergePacket(p); toast(`✓ ${r.n} 👤 (${r.nw} nouv.)`); const l = $('#recup-list'); if (l) l.innerHTML = recupList(); return 'continue'; });
   bindFileImport();
 }
 function bindFileImport(){
@@ -544,7 +589,7 @@ const appQRImg = (size = 6) => { const qr = qrcode(0, 'M'); qr.addData(appURL())
 function rosterCard(){
   const cls = rosterClasses();
   return `<div class="card"><h3>👥 Listes de classe</h3>
-    ${cls.length ? cls.map(c => `<div class="rl"><b>${esc(c)}</b><span>${ROOT.roster[c].length} élèves</span>${icoBtn('🗑', 'Supprimer la liste ' + esc(c), `data-action="delRoster" data-c="${esc(c)}"`, 'small')}</div>`).join('') : '<p class="muted">Aucune liste : importe un fichier Excel (export Pronote ou colonnes Nom, Prénom, Classe).</p>'}
+    ${cls.length ? cls.map(c => `<div class="rl"><b>${esc(c)}</b><span>${ROOT.roster[c].length} élèves</span>${icoBtn('✎', 'Modifier la liste ' + esc(c) + ' (garçon / fille, retirer un élève)', `data-action="editRoster" data-c="${esc(c)}"`, 'small')}${icoBtn('🗑', 'Supprimer la liste ' + esc(c), `data-action="delRoster" data-c="${esc(c)}"`, 'small')}</div>`).join('') : '<p class="muted">Aucune liste : importe un fichier Excel (export Pronote ou colonnes Nom, Prénom, Classe).</p>'}
     <div class="btn-row">${importBtn()}</div><p class="muted small-note">La liste de la classe choisie dans « Envoyer la séance » part avec le QR vers les tablettes élèves.</p></div>`;
 }
 function viewPReglages(){
@@ -561,18 +606,22 @@ function viewPReglages(){
 function exportExcel(){
   if (!window.XLSX) return toast('⚠️ Excel pas encore chargé');
   const P = players().filter(p => UI.res.cls == null || p.c === UI.res.cls);
-  const rows = [];
-  P.forEach(p => p.sh.forEach((s, i) => { const [d, w] = zoneOf(s);
-    rows.push({ Classe:p.c, Joueur:p.j, 'N°':i + 1, Trajectoire:typeOf(s.t).nom, Hauteur:typeOf(s.t).trajet, Doigts:typeOf(s.t).doigts, 'Fin de l\'échange':s.p ? 'Oui (point)' : 'Non',
-      Résultat:FAULT_N[s.f], Profondeur:s.f ? '' : DEPTH[d], Largeur:s.f ? '' : WIDTH[w], 'x (m)':+(s.x / 100).toFixed(2), 'y (m)':+(s.y / 100).toFixed(2) }); }));
-  const syn = P.map(p => { const s = stats(p.sh), o = { Classe:p.c, Joueur:p.j, Observateurs:[...p.obsv].join(', '), Frappes:s.n };
+  const rows = [], fiches = [];
+  P.forEach(p => p.obs.map(id => ROOT.obs[id]).filter(Boolean).forEach(ob => {
+    fiches.push({ Classe:p.c, Joueur:p.j, Date:fdate(ob), Observateur:ob.o || '', Frappes:ob.sh.length });
+    ob.sh.forEach((s, i) => { const [d, w] = zoneOf(s);
+    rows.push({ Classe:p.c, Joueur:p.j, Date:fdate(ob), Observateur:ob.o || '', 'N°':i + 1, Trajectoire:typeOf(s.t).nom, Hauteur:typeOf(s.t).trajet, Doigts:typeOf(s.t).doigts, 'Fin de l\'échange':s.p ? 'Oui (point)' : 'Non',
+      Résultat:FAULT_N[s.f], Profondeur:s.f ? '' : DEPTH[d], Largeur:s.f ? '' : WIDTH[w], 'x (m)':+(s.x / 100).toFixed(2), 'y (m)':+(s.y / 100).toFixed(2) }); }); }));
+  const syn = P.map(p => { const s = stats(p.sh), ps = partStats(p), o = { Classe:p.c, Joueur:p.j, Sexe:p.s === 'F' ? 'Fille' : p.s === 'G' ? 'Garçon' : '', 'Fiches observées':p.obs.length,
+      'Partenaire : fiches observées':ps.n, 'Partenaire : frappes saisies':ps.sh, Observateurs:[...p.obsv].join(', '), Frappes:s.n };
     TYPES.forEach(T => { o[T.nom + ' %'] = pct(s.t[T.id], s.n); });
     DEPTH.forEach((d, i) => { o[d + ' %'] = pct(s.dep[i], s.nin); }); WIDTH.forEach((d, i) => { o[d + ' %'] = pct(s.wid[i], s.nin); });
     const A = afl1(s);
     Object.assign(o, { 'Espace couvert %':s.esp, 'Volants au centre %':s.centres, 'Zones utilisées /9':s.zones, 'Points gagnants':s.win, 'Fautes dehors':s.out, 'Fautes filet':s.net,
-      'Indice EJE (degré)':A.eje, 'Indice trajectoires (degré)':A.traj.d, 'Indice efficacité (degré)':A.eff.d, 'Pistes de travail':besoins(s).map(b => b[1]).join(' · ') }); return o; });
+      'Indice EJE (degré)':s.n ? A.eje : '', 'Indice trajectoires (degré)':A.traj.d, 'Indice efficacité (degré)':A.eff.d, 'Pistes de travail':besoins(s).map(b => b[1]).join(' · ') }); return o; });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(syn), 'Synthèse');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(fiches), 'Fiches');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Frappes');
   XLSX.writeFile(wb, `badminton-ndp_${(UI.res.cls || 'classe').replace(/[^\w-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
@@ -583,8 +632,9 @@ const ACT = {
   setRole: d => { ROOT.role = d.r; save(); UI.unlocked = d.r === 'prof'; go('home'); },
   swRole: () => { if (isProf()) { UI.unlocked = false; ROOT.role = 'eleve'; save(); go('home'); } else pinPad(() => { ROOT.role = 'prof'; UI.unlocked = true; save(); go('home'); }); },
   fullscreen: async () => { try { if (!document.fullscreenElement) { await document.documentElement.requestFullscreen(); try { await screen.orientation.lock('landscape'); } catch(e){} } else await document.exitFullscreen(); } catch(e){ toast('⛶ ✖'); } },
-  startPane: d => { const side = d.side, j = ($('#j-' + side) || {}).value || '', o = ($('#o-' + side) || {}).value || '';
-    if (!j.trim()) { toast('🏸 Choisis le joueur observé'); const i = $('#j-' + side); if (i) i.focus(); return; }
+  startPane: d => { const side = d.side, P = PANES[side], j = P.pj || ($('#j-' + side) || {}).value || '', o = P.po || ($('#o-' + side) || {}).value || '';
+    if (!j.trim()) { if (paneClass(side)) return ACT.pick({ side, k:'j' }); toast('🏸 Choisis le joueur observé'); const i = $('#j-' + side); if (i) i.focus(); return; }
+    P.pj = null;
     ROOT.panes[side] = newObs(j, o, paneClass(side)); save(); refreshPane(side); },
   newPlayer: async d => { const o = paneObs(d.side);
     if (o && !o.sh.length) delete ROOT.obs[o.id];
@@ -599,6 +649,19 @@ const ACT = {
   delFiche: async d => { const o = ROOT.obs[d.o]; if (!o) return;
     if (!await confirmBox('🗑 ' + esc(o.j), `Supprimer cette fiche (${o.sh.length} frappe(s)) ?`, 'Supprimer', true)) return;
     delete ROOT.obs[d.o]; UI.res.o = null; save(); render(); },
+  pick: d => pickModal(d.side, d.k),
+  pickCls: d => { PANES[d.side].cls = d.c; pickModal(d.side, d.k); },
+  pickSet: d => { const P = PANES[d.side]; if (d.k === 'o') P.po = d.v || ''; else P.pj = d.v || null; closeModal(); refreshPane(d.side);
+    if (d.k === 'j' && d.v && P.po == null) setTimeout(() => pickModal(d.side, 'o'), 120); },
+  editRoster: d => rosterModal(d.c),
+  rsSex: d => { const x = (ROOT.roster[d.c] || [])[+d.i]; if (!x) return; x.s = x.s === d.s ? '' : d.s; save(); rosterModal(d.c); },
+  rsDel: async d => { const x = (ROOT.roster[d.c] || [])[+d.i]; if (!x) return;
+    if (!await confirmBox('🗑 ' + esc(x.n), 'Retirer cet élève de la liste ? (ses observations sont gardées)', 'Retirer', true)) return rosterModal(d.c);
+    ROOT.roster[d.c].splice(+d.i, 1); save(); rosterModal(d.c); },
+  rsAdd: async d => { const n = await textBox('＋ Nom Prénom', ''); if (n) { const L = ROOT.roster[d.c] = ROOT.roster[d.c] || [];
+      if (!L.some(x => normName(x.n) === normName(n))) L.push({ n:capName(n), s:'' }); L.sort((a, b) => a.n.localeCompare(b.n, 'fr')); save(); }
+    rosterModal(d.c); },
+  rsDone: () => { closeModal(); render(); },
   duo: () => { ROOT.duo = !isDuo(); save(); render(); },
   importRoster: async inp => { const f = inp.files[0]; inp.value = ''; if (!f) return;
     if (!window.XLSX) return toast('⚠️ Excel pas encore chargé, réessaie');
@@ -608,10 +671,13 @@ const ACT = {
       const list = parseRoster(rows); if (!list.length) return toast('⚠️ Aucun élève trouvé dans ce fichier', 3500);
       let def = '';
       if (list.some(x => !x.c)) { def = await textBox('🏫 Classe de cette liste', seanceTxt() || f.name.replace(/\.[^.]+$/, '')); if (def == null) return; def = def.trim(); }
-      const by = {}; list.forEach(x => { const c = x.c || def; (by[c] = by[c] || new Set()).add(x.n); });
-      Object.entries(by).forEach(([c, set]) => { ROOT.roster[c] = [...new Set([...(ROOT.roster[c] || []), ...set])].sort((a, b) => a.localeCompare(b, 'fr')); });
-      ['g', 'd'].forEach(k => { PANES[k].cls = Object.keys(by)[0]; });
-      save(); toast(`✓ ${list.length} élèves · ${Object.keys(by).join(', ')}`, 3000); render();
+      const by = {}; list.forEach(x => { const c = x.c || def; (by[c] = by[c] || []).push(x); });
+      Object.entries(by).forEach(([c, L]) => { const cur = ROOT.roster[c] || [];
+        L.forEach(x => { const e = cur.find(y => normName(y.n) === normName(x.n)); if (e) { if (x.s) e.s = x.s; } else cur.push({ n:x.n, s:x.s }); });
+        ROOT.roster[c] = cur.sort((a, b) => a.n.localeCompare(b.n, 'fr')); });
+      const first = Object.keys(by)[0]; ['g', 'd'].forEach(k => { PANES[k].cls = first; });
+      save(); closeModal(); render(); toast(`✓ ${list.length} élèves · ${Object.keys(by).join(', ')}`, 3000);
+      if (ROOT.roster[first].some(x => !x.s)) rosterModal(first);
     } catch(e){ toast('⚠️ ' + e.message, 3500); } },
   delRoster: async d => { if (!await confirmBox('🗑 ' + esc(d.c), 'Supprimer cette liste de classe ? (les observations sont gardées)', 'Supprimer', true)) return;
     delete ROOT.roster[d.c]; save(); render(); },
@@ -629,7 +695,7 @@ const ACT = {
     await downloadJSON(b, `badminton-ndp_sauvegarde_${new Date().toISOString().slice(0, 10)}.neps`); ROOT.lastBackup = Date.now(); save(); render(); },
   restore: async inp => { const f = inp.files[0]; inp.value = ''; if (!f) return;
     try { const o = JSON.parse(await f.text()); const d = o.neps === 'sauvegarde' ? await decodeBackup(o) : o;
-      if (d.k === 'R') { mergePacket(d); } else { Object.assign(ROOT.obs, d.obs || {}); if (d.seance) ROOT.seance = d.seance; if (d.appUrl) ROOT.appUrl = d.appUrl; if (d.roster) Object.assign(ROOT.roster, d.roster); }
+      if (d.k === 'R') { mergePacket(d); } else { Object.assign(ROOT.obs, d.obs || {}); if (d.seance) ROOT.seance = d.seance; if (d.appUrl) ROOT.appUrl = d.appUrl; if (d.roster) normRoster(Object.assign(ROOT.roster, d.roster)); }
       save(); toast('✓ Restauré'); render(); } catch(e){ toast('⚠️ ' + e.message, 3500); } },
   wipe: async () => { if (!await confirmBox('🗑', isProf() ? 'Effacer toutes les observations de cette tablette ?' : 'Effacer les observations de cette tablette ? (pense à les envoyer avant)', 'Effacer', true)) return;
     ROOT.obs = {}; ROOT.panes = { g:null, d:null }; save(); render(); },
