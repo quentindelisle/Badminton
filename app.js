@@ -19,6 +19,7 @@ const TYPES = CFG.types;
 const typeOf = id => TYPES.find(t => t.id === id) || TYPES[1];
 const seuils = () => Object.assign({}, CFG.seuils, ROOT && ROOT.seuils || {});
 const typeByTime = ms => { const S = seuils(); return typeOf(ms < S.neutre ? 'D' : ms < S.offensif ? 'N' : 'A'); };
+const lab = T => `${T.fl} ${T.nom}`;   // nom avec la flèche de la trajectoire (↗ monte, → à plat, ↘ descend)
 const dotStroke = T => T.id === 'N' ? '#4B5563' : '#fff';
 let ROOT;
 function loadRoot(){
@@ -89,11 +90,11 @@ const OWN = 50, BACK = 40, SIDE = 20;   // cm affichés pendant la saisie : band
 const PANES = { g:{ gest:null, msg:'' }, d:{ gest:null, msg:'' } };
 
 function shotDot(s, last){
-  const T = typeOf(s.t), r = s.p ? 25 : 20;
-  if (s.f) return `<g class="${last ? 'last' : ''}"><circle cx="${s.x}" cy="${s.y}" r="${r + 4}" fill="#fff" opacity=".85"/>
-    <path d="M${s.x - r} ${s.y - r}L${s.x + r} ${s.y + r}M${s.x + r} ${s.y - r}L${s.x - r} ${s.y + r}" stroke="${T.ui}" stroke-width="11" stroke-linecap="round"/></g>`;
-  return `<g class="${last ? 'last' : ''}">${s.p ? `<circle cx="${s.x}" cy="${s.y}" r="${r + 11}" fill="none" stroke="#FFD000" stroke-width="8"/>` : ''}
-    <circle cx="${s.x}" cy="${s.y}" r="${r}" fill="${T.c}" stroke="${dotStroke(T)}" stroke-width="6"/></g>`;
+  const T = typeOf(s.t), r = s.p ? 13 : 10;   // points 50 % plus petits (2.5)
+  if (s.f) return `<g class="${last ? 'last' : ''}"><circle cx="${s.x}" cy="${s.y}" r="${r + 2}" fill="#fff" opacity=".85"/>
+    <path d="M${s.x - r} ${s.y - r}L${s.x + r} ${s.y + r}M${s.x + r} ${s.y - r}L${s.x - r} ${s.y + r}" stroke="${T.ui}" stroke-width="6" stroke-linecap="round"/></g>`;
+  return `<g class="${last ? 'last' : ''}">${s.p ? `<circle cx="${s.x}" cy="${s.y}" r="${r + 6}" fill="none" stroke="#FFD000" stroke-width="4"/>` : ''}
+    <circle cx="${s.x}" cy="${s.y}" r="${r}" fill="${T.c}" stroke="${dotStroke(T)}" stroke-width="3"/></g>`;
 }
 const ptsAttr = pts => pts.map(p => `${Math.round(p.x)},${Math.round(p.y)}`).join(' ');
 
@@ -113,7 +114,7 @@ function paneSVG(side){
     </g></svg>`;
 }
 /* légende de saisie, affichée quand rien n'est en cours */
-const legend = () => `<span class="legend">${TYPES.map(T => `<span class="lg lg-${T.id}" style="--c:${T.ui}"><b></b>appui ${T.appui} · ${T.nom}</span>`).join('')}<span class="lg star">✌ 2 doigts = ⭐ point</span></span>`;
+const legend = () => `<span class="legend">${TYPES.map(T => `<span class="lg lg-${T.id}" style="--c:${T.ui}"><b></b>appui ${T.appui} · ${lab(T)}</span>`).join('')}<span class="lg star">✌ 2 doigts = ⭐ point</span></span>`;
 function paneHead(side){
   const o = paneObs(side), P = PANES[side];
   if (!o) return '';
@@ -209,9 +210,9 @@ function gestPos(G){
 function hbarHTML(side){
   const S = seuils(), full = S.offensif * 1.4, w = ms => Math.round(ms / full * 100);
   return `<div class="hbar" id="hbar-${side}"><div class="hb-track">
-      <div class="hb-z hb-D" style="left:0;width:${w(S.neutre)}%"><span>Défensif</span></div>
-      <div class="hb-z hb-N" style="left:${w(S.neutre)}%;width:${w(S.offensif) - w(S.neutre)}%"><span>Neutre</span></div>
-      <div class="hb-z hb-A" style="left:${w(S.offensif)}%;right:0"><span>Offensif</span></div>
+      <div class="hb-z hb-D" style="left:0;width:${w(S.neutre)}%"><span>↗ Défensif</span></div>
+      <div class="hb-z hb-N" style="left:${w(S.neutre)}%;width:${w(S.offensif) - w(S.neutre)}%"><span>→ Neutre</span></div>
+      <div class="hb-z hb-A" style="left:${w(S.offensif)}%;right:0"><span>↘ Offensif</span></div>
       <div class="hb-fill"></div></div><div class="hb-word"></div></div>`;
 }
 function drawLive(side, G){
@@ -219,16 +220,16 @@ function drawLive(side, G){
   const g = svg.querySelector('.live'), tint = svg.querySelector('.tint'), hb = $('#hbar-' + side);
   if (!G) { if (g) g.innerHTML = ''; if (tint) tint.style.opacity = 0; if (hb) hb.classList.remove('on'); return; }
   const ms = (G.tUp || performance.now()) - G.t0, T = typeByTime(ms), p = gestPos(G), two = G.downs.size >= 2;
-  if (g) g.innerHTML = `${two ? `<circle cx="${p.x}" cy="${p.y}" r="62" fill="none" stroke="#FFD000" stroke-width="12"/>` : ''}
-    <circle cx="${p.x}" cy="${p.y}" r="38" fill="${T.c}" stroke="${dotStroke(T)}" stroke-width="7" opacity=".95"/>`;
+  if (g) g.innerHTML = `${two ? `<circle cx="${p.x}" cy="${p.y}" r="34" fill="none" stroke="#FFD000" stroke-width="7"/>` : ''}
+    <circle cx="${p.x}" cy="${p.y}" r="22" fill="${T.c}" stroke="${dotStroke(T)}" stroke-width="4" opacity=".95"/>`;
   if (tint) { tint.setAttribute('fill', T.c); tint.style.opacity = T.id === 'N' ? .5 : .38; }
   if (hb) { hb.classList.add('on'); hb.dataset.t = T.id;
     hb.querySelector('.hb-fill').style.width = Math.min(100, ms / (seuils().offensif * 1.4) * 100) + '%';
-    hb.querySelector('.hb-word').textContent = T.nom + (two ? ' · ⭐' : ''); }
+    hb.querySelector('.hb-word').textContent = lab(T) + (two ? ' · ⭐' : ''); }
   if (G.lastT && G.lastT !== T.id && navigator.vibrate) navigator.vibrate(12);
   G.lastT = T.id;
   const m = $('#msg-' + side);
-  if (m) m.innerHTML = `<span class="ok ok-${T.id}" style="--c:${T.ui}">${T.nom}${two ? ' · ⭐ point' : ''}</span>`;
+  if (m) m.innerHTML = `<span class="ok ok-${T.id}" style="--c:${T.ui}">${lab(T)}${two ? ' · ⭐ point' : ''}</span>`;
 }
 function bindPane(side){
   const svg = $(`.pane-svg[data-side="${side}"]`); if (!svg) return;
@@ -271,7 +272,7 @@ function finishGesture(side, G){
   const s = { x, y, t:T.id, p:two ? 1 : 0, f, h:Date.now() };
   o.sh.push(s); o.u = Date.now(); o.s = 0; save();
   if (navigator.vibrate) navigator.vibrate(f ? [60, 60, 60] : 35);
-  P.msg = f ? `<span class="fault">✖ ${FAULT_N[f]} · ${T.nom}</span>` : win ? `<span class="good">⭐ Point gagnant · ${T.nom}</span>` : `<span class="ok ok-${T.id}" style="--c:${T.ui}">✓ ${T.nom}</span>`;
+  P.msg = f ? `<span class="fault">✖ ${FAULT_N[f]} · ${lab(T)}</span>` : win ? `<span class="good">⭐ Point gagnant · ${lab(T)}</span>` : `<span class="ok ok-${T.id}" style="--c:${T.ui}">✓ ${T.nom}</span>`;
   refreshPane(side); setMsg(side, P.msg, 2200);
 }
 /* Réglage de la barre : à partir de combien de temps l'appui devient Neutre, puis Offensif */
@@ -378,7 +379,7 @@ function resultCourt(sh, filt){
   const grid = [1, 2].map(k => `<line x1="${C.NET + k * dx}" y1="${C.SI}" x2="${C.NET + k * dx}" y2="${C.SO}"/><line x1="${C.NET}" y1="${C.SI + k * dy}" x2="${C.L}" y2="${C.SI + k * dy}"/>`).join('');
   const cells = st.nin ? st.z.map((row, i) => row.map((v, j) => { const p = pct(v, st.nin);
     return `<rect x="${C.NET + i * dx}" y="${C.SI + j * dy}" width="${dx}" height="${dy}" fill="#FFD000" opacity="${(p / 100 * .75).toFixed(2)}"/>
-      <text x="${C.NET + (i + .5) * dx}" y="${C.SI + (j + .5) * dy + 14}">${p}%</text>`; }).join('')).join('') : '';
+      <text x="${C.NET + (i + .5) * dx}" y="${C.SI + (j + .5) * dy + 9}">${p}%</text>`; }).join('')).join('') : '';
   return `<svg class="res-svg" viewBox="${-C.M} ${-C.M} ${C.L + 2 * C.M} ${C.W + 2 * C.M}">${SVG_DEFS}${courtSVG({ hl:true })}
     <g class="zcells">${cells}</g><g stroke="#fff" stroke-width="3" stroke-dasharray="14 12" opacity=".8">${grid}</g>
     ${st.hull.length >= 3 ? `<polygon points="${ptsAttr(st.hull)}" fill="#000091" fill-opacity=".14" stroke="#000091" stroke-width="7" stroke-linejoin="round"/>` : ''}
@@ -390,7 +391,7 @@ function statPanel(sh){
   const st = stats(sh);
   return `<div class="kpis"><div class="kpi"><b>${st.n}</b><span>🏸 frappes</span></div><div class="kpi"><b>${st.esp}%</b><span>📐 espace</span></div>
       <div class="kpi"><b>${st.zones}/9</b><span>▦ zones</span></div><div class="kpi"><b>${st.win}</b><span>⭐ points</span></div><div class="kpi"><b>${st.out + st.net}</b><span>✖ fautes</span></div></div>
-    <h3>Trajectoires</h3>${TYPES.map(T => bar(`${T.nom} <small>${T.trajet}</small>`, st.t[T.id], st.n, T.id === 'N' ? '#C9CED6' : T.c)).join('')}
+    <h3>Trajectoires</h3>${TYPES.map(T => bar(`${lab(T)} <small>${T.trajet}</small>`, st.t[T.id], st.n, T.id === 'N' ? '#C9CED6' : T.c)).join('')}
     <h3>Profondeur</h3>${DEPTH.map((d, i) => bar(d, st.dep[i], st.nin, ['#86DC96', '#3FB65C', '#0B4F1C'][i])).join('')}
     <h3>Largeur</h3>${WIDTH.map((d, i) => bar(d, st.wid[i], st.nin, ['#5EBA92', '#2C9468', '#5EBA92'][i])).join('')}
     <h3>Fautes</h3>${bar('Dehors', st.out, st.n, '#E8403B')}${bar('Filet', st.net, st.n, '#8A2BE2')}`;
@@ -496,7 +497,7 @@ function viewResults(){
   const F1 = R.o ? ROOT.obs[R.o] : null, sh = F1 ? F1.sh : P.sh;
   const ficheChips = `<div class="filters fiches"><b>📄</b><button class="chip ${!R.o ? 'on' : ''}" data-action="resO" data-o="">Toutes les fiches <small>${fiches.length}</small></button>${fiches.map(o => `<button class="chip ${R.o === o.id ? 'on' : ''}" data-action="resO" data-o="${o.id}">${fdate(o)}${o.o ? ` <small>👀 ${esc(o.o)}</small>` : ''} <small>${o.sh.length}</small></button>`).join('')}</div>`;
   const chips = `<div class="filters players">${list.map(p => `<button class="chip ${p.key === R.key ? 'on' : ''}" data-action="resKey" data-k="${esc(p.key)}">${SEX[p.s] ? `<i class="sx ${p.s}">${SEX[p.s]}</i>` : ''}${esc(p.j)}${R.cls == null && cls.length > 1 ? ` <small>${esc(p.c)}</small>` : ''} <small>${p.sh.length}</small></button>`).join('')}</div>`;
-  const F = [['all', 'Tout', '#000091'], ...TYPES.map(T => [T.id, T.nom, T.ui]), ['win', '⭐ Points', '#B8860B'], ['flt', '✖ Fautes', '#E8403B']];
+  const F = [['all', 'Tout', '#000091'], ...TYPES.map(T => [T.id, lab(T), T.ui]), ['win', '⭐ Points', '#B8860B'], ['flt', '✖ Fautes', '#E8403B']];
   const filt = `<div class="filters">${F.map(([k, l, c]) => `<button class="chip ${R.f === k ? 'on' : ''}" data-action="resF" data-f="${k}" style="--c:${c}">${l}</button>`).join('')}</div>`;
   return `${tabs}${clsSel}${chips}${ficheChips}
     <div class="res-grid"><div class="card res-court"><div class="res-title"><b>${esc(P.j)}</b>${P.c ? ` · ${esc(P.c)}` : ''}${F1 ? ` · 📄 ${fdate(F1)}${F1.o ? ` · 👀 ${esc(F1.o)}` : ''}` : P.obsv.size ? ` · 👀 ${esc([...P.obsv].join(', '))}` : ''}
@@ -509,7 +510,7 @@ function partCard(P){
     ${S.list.length ? `<div class="part-l">${S.list.sort((a, b) => (a.d || '').localeCompare(b.d || '')).map(o => `<span>${fdate(o)} · 🏸 ${esc(o.j)} <small>${o.sh.length}</small></span>`).join('')}</div>` : ''}</div>`;
 }
 function classTable(list){
-  return `<div class="card scroll-x"><table class="tbl"><thead><tr><th>Joueur</th><th>🏸</th>${TYPES.map(T => `<th>${T.nom}</th>`).join('')}
+  return `<div class="card scroll-x"><table class="tbl"><thead><tr><th>Joueur</th><th>🏸</th>${TYPES.map(T => `<th>${lab(T)}</th>`).join('')}
     <th>Avant</th><th>Milieu</th><th>Fond</th><th>📐 Espace</th><th>▦ Zones</th><th>⭐</th><th>✖</th><th>EJE</th><th>📄 Fiches</th><th>🤝 Partenaire</th></tr></thead><tbody>
     ${list.map(p => { const s = stats(p.sh); return `<tr data-action="resKey" data-k="${esc(p.key)}" data-tab="joueur"><td>${SEX[p.s] ? `<i class="sx ${p.s}">${SEX[p.s]}</i> ` : ''}<b>${esc(p.j)}</b>${p.c ? ` <small>${esc(p.c)}</small>` : ''}</td><td>${s.n}</td>
       ${TYPES.map(T => `<td>${pct(s.t[T.id], s.n)}%</td>`).join('')}${s.dep.map(v => `<td>${pct(v, s.nin)}%</td>`).join('')}<td>${s.esp}%</td><td>${s.zones}/9</td><td>${s.win}</td><td>${s.out + s.net}</td><td>${s.n ? `<span class="deg d${afl1(s).eje}">${afl1(s).eje}</span>` : '—'}</td><td>${p.obs.length}</td><td>${partStats(p).n} <small>(${partStats(p).sh} 🏸)</small></td></tr>`; }).join('')}
