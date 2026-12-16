@@ -86,13 +86,15 @@ function newObs(j, o, c){
   return id;
 }
 const paneObs = side => ROOT.obs[ROOT.panes[side]] || null;
-const OWN = 50, BACK = 40, SIDE = 20;   // cm affichés pendant la saisie : bande du camp du joueur, derrière la ligne de fond, sur les côtés
+const OWN = 50, BACK = 90, SIDE = 35;   // cm affichés pendant la saisie : bande du camp du joueur, derrière la ligne de fond, sur les côtés
 const PANES = { g:{ gest:null, msg:'' }, d:{ gest:null, msg:'' } };
 
 function shotDot(s, last){
   const T = typeOf(s.t), r = s.p ? 13 : 10;   // points 50 % plus petits (2.5)
-  if (s.f) return `<g class="${last ? 'last' : ''}"><circle cx="${s.x}" cy="${s.y}" r="${r + 2}" fill="#fff" opacity=".85"/>
-    <path d="M${s.x - r} ${s.y - r}L${s.x + r} ${s.y + r}M${s.x + r} ${s.y - r}L${s.x - r} ${s.y + r}" stroke="${T.ui}" stroke-width="6" stroke-linecap="round"/></g>`;
+  /* faute : croix rouge si le volant tombe dehors (couloir de double, derrière le terrain), violette si filet */
+  if (s.f) { const k = 13, col = s.f === 1 ? '#E1000F' : '#8A2BE2';
+    return `<g class="${last ? 'last' : ''}"><circle cx="${s.x}" cy="${s.y}" r="${k + 3}" fill="#fff" opacity=".85"/>
+    <path d="M${s.x - k} ${s.y - k}L${s.x + k} ${s.y + k}M${s.x + k} ${s.y - k}L${s.x - k} ${s.y + k}" stroke="${col}" stroke-width="7" stroke-linecap="round"/></g>`; }
   return `<g class="${last ? 'last' : ''}">${s.p ? `<circle cx="${s.x}" cy="${s.y}" r="${r + 6}" fill="none" stroke="#FFD000" stroke-width="4"/>` : ''}
     <circle cx="${s.x}" cy="${s.y}" r="${r}" fill="${T.c}" stroke="${dotStroke(T)}" stroke-width="3"/></g>`;
 }

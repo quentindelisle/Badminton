@@ -1,6 +1,6 @@
 /* Service worker – Badminton NDP (socle N'EPS) – réseau d'abord, cache si hors-ligne.
    À CHAQUE MISE EN LIGNE : changer CACHE (identifiant de l'appli + version), sinon les tablettes gardent l'ancienne version. */
-const CACHE = 'badminton-ndp-q7k2-v2.5.0';
+const CACHE = 'badminton-ndp-q7k2-v2.5.1';
 const ASSETS = ['./', './index.html', './activite.js', './kit.js', './app.js', './styles.css', './app.css', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
   './lib/qrcode.js', './lib/jsQR.js', './lib/zxing-reader.js', './lib/zxing_reader.wasm', './lib/xlsx.full.min.js'];
