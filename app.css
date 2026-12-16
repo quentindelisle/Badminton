@@ -125,3 +125,33 @@ body.obs-mode #app-version{bottom:4px}
 .need{display:flex;gap:8px;align-items:baseline;padding:5px 0;font-size:15px;font-weight:700}
 .fam{flex:none;font-size:12px;font-weight:800;color:#fff;background:#1F8D6B;border-radius:999px;padding:2px 9px}
 .sbar .sl small{display:block;text-align:left;font-size:12px;color:var(--grey);font-weight:700;line-height:1}
+
+/* ---------- Liste de classe, 1 ou 2 observateurs ---------- */
+.pane-form select{font-size:22px;padding:10px 12px;border-radius:18px;border:3px solid var(--line);background:#fff;color:var(--ink);width:100%}
+.pane-form select:focus{border-color:var(--navy);outline:0}
+.cls-one{font-weight:900;color:var(--navy);font-size:19px}.cls-one small{color:var(--grey);font-weight:700;font-size:14px}
+.form-btns{display:flex;flex-direction:column;align-items:center;gap:10px}
+.imp-btn{min-height:40px;font-size:14px;padding:6px 14px;border-width:2px}
+.small-note{font-size:13px;margin:8px 0 0}
+.rl .btn{margin-left:8px}
+.filters.fiches .chip{font-size:14px;min-height:36px;padding:4px 12px;--c:#1F8D6B}
+#tb-right .duo-btn{font-size:22px}
+.obs-wrap.solo{grid-template-columns:1fr}
+.obs-wrap.duo .pane-top{flex:none}
+.obs-wrap.solo .pane{flex-direction:row}
+.obs-wrap.solo .pane-top{flex:none;width:clamp(170px,20vw,240px);display:flex;flex-direction:column;gap:8px;padding:10px 4px 10px 10px;overflow-y:auto}
+.obs-wrap.solo .pane-head{flex-direction:column;align-items:stretch;padding:0;gap:10px}
+.obs-wrap.solo .ph-cnt{justify-content:flex-start}
+.obs-wrap.solo .ph-btns{justify-content:flex-start}
+.obs-wrap.solo .pane-msg{height:auto;min-height:40px;justify-content:flex-start;text-align:left}
+.obs-wrap.solo .pane-msg .legend{flex-direction:column;align-items:flex-start}
+.obs-wrap.solo .svg-box{padding:4px}
+.obs-wrap.solo .pane-form{max-width:520px}
+/* téléphone en paysage : tout est plus serré */
+@media (max-height:500px){
+  body.obs-mode #topbar{padding-top:2px;padding-bottom:2px} body.obs-mode #tb-sub{display:none} body.obs-mode #tb-right .btn{min-height:36px;padding:2px 10px}
+  .obs-wrap{height:calc(100dvh - 48px - 22px)}
+  .pane-form{gap:8px;padding:10px;overflow-y:auto;justify-content:flex-start} .pane-form label{font-size:15px} .pane-form select,.pane-form input{font-size:17px;padding:6px 10px}
+  .form-legend{font-size:13px} .lg{font-size:12px}
+  .obs-wrap.solo .pane-top{width:150px;padding:6px} .ph-btns .btn.ico-btn.small{min-width:36px;min-height:36px;font-size:17px}
+}
