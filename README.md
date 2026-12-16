@@ -9,7 +9,7 @@ Nuage de points : diagnostic de l'espace de jeu réellement utilisé par l'élè
 - Chaque observation faite compte dans le travail de **partenaire d'entraînement** de l'observateur (fiches et frappes saisies).
 - Chaque observateur saisit le prénom du joueur observé (et le sien), puis pour chaque frappe **touche le terrain là où le volant arrive** :
   - **appui bref** = trajectoire **Défensive** (qui monte) · **appui moyen** = **Neutre** (à plat) · **appui long** = **Offensive** (qui descend) ;
-  - pendant l'appui, une **barre de hauteur** monte avec le mot (Défensif, Neutre, Offensif) et le terrain prend la couleur de la trajectoire en fondu (bleu, blanc, rouge) ;
+  - pendant l'appui, une **barre de hauteur** horizontale au-dessus du terrain avance avec le mot (Défensif, Neutre, Offensif) et le terrain prend la couleur de la trajectoire en fondu (bleu, blanc, rouge) ;
   - **2 doigts** (même durée) = la frappe **donne le point** ⭐ ; les seuils de durée se règlent avec ⏱ ;
   - hors des lignes de simple = faute dehors ; dans la bande de son propre camp = faute filet ; glisser le doigt annule le geste.
 - Élève : 📊 statistiques des observations de la tablette, avec **chaque fiche d'observation conservée** et consultable seule, 📤 envoi par QR (ou fichier) à l'enseignant, 📷 réception de la séance.
