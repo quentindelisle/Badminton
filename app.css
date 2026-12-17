@@ -234,5 +234,11 @@ button.ph-name{background:none;border:0;padding:0;margin:0;text-align:left;font:
 .danger-l{color:#C9191E!important}
 .rn-form{display:flex;flex-direction:column;gap:10px}
 .save-btn{min-height:44px;font-size:16px;border-radius:999px}
-@media (max-height:500px){ .obs-wrap.solo .ph-btns{flex-wrap:wrap} .obs-wrap.solo .save-btn{flex-basis:100%;min-height:36px;font-size:15px} }
+@media (max-height:500px){ .obs-wrap.solo .ph-btns{flex-wrap:wrap} }
 .obs-wrap.solo .pane-top>*,.obs-wrap.solo .pane-head>*{flex-shrink:0}
+/* 2.9 : « Fin de l'observation » en bas de la colonne de gauche (1 observateur), dans l'en-tête (2 observateurs) */
+.obs-wrap.solo .fin-head,.obs-wrap.duo .fin-foot{display:none}
+.obs-wrap.solo .fin-foot{margin-top:auto;width:100%;min-height:52px;font-size:16px;white-space:normal;line-height:1.15;padding:6px 10px}
+.obs-wrap.duo .fin-head{font-size:14px;padding:0 10px}
+@media (max-height:500px){ .obs-wrap.solo .fin-foot{min-height:40px;font-size:14px} }
+@media (max-height:500px){ .obs-wrap.solo .pane-msg .legend{display:none} .obs-wrap.solo .pane-msg{min-height:0} }

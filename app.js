@@ -119,6 +119,8 @@ function paneSVG(side){
 }
 /* légende de saisie, affichée quand rien n'est en cours */
 const legend = () => `<span class="legend">${TYPES.map(T => `<span class="lg lg-${T.id}" style="--c:${T.ui}"><b></b>appui ${T.appui} · ${lab(T)}</span>`).join('')}<span class="lg star">✌ 2 doigts = ⭐ point</span></span>`;
+/* « Fin de l'observation » : en bas de la colonne de gauche (1 observateur), dans l'en-tête (2 observateurs) */
+const finBtn = (side, cls) => `<button class="btn small save-btn keep-txt ${cls}" data-action="finish" data-side="${side}" title="Fin de l'observation : noter le score et enregistrer la fiche">🏁 ${cls === 'fin-head' ? 'Fin' : 'Fin de l\'observation'}</button>`;
 function paneHead(side){
   const o = paneObs(side), P = PANES[side];
   if (!o) return '';
@@ -131,9 +133,9 @@ function paneHead(side){
       <button class="btn ico-btn small" data-action="undo" data-side="${side}" aria-label="Annuler la dernière frappe" title="Annuler la dernière frappe" ${o.sh.length ? '' : 'disabled'}>↶</button>
       <button class="btn ico-btn small" data-action="mirror" data-side="${side}" aria-label="Changer de côté" title="Changer de côté">⇄</button>
       <button class="btn ico-btn small" data-action="reset" data-side="${side}" aria-label="Remise à zéro" title="Remise à zéro : effacer toutes les frappes" ${o.sh.length ? '' : 'disabled'}>⟲</button>
-      <button class="btn small save-btn keep-txt" data-action="finish" data-side="${side}" title="Enregistrer : l'observation est terminée">💾 Enregistrer</button>
+      ${finBtn(side, 'fin-head')}
     </div></div>
-    <div class="pane-msg" id="msg-${side}">${P.msg || legend()}</div></div>`;
+    <div class="pane-msg" id="msg-${side}">${P.msg || legend()}</div>${finBtn(side, 'fin-foot')}</div>`;
 }
 /* Choix du joueur et de l'observateur dans la liste de la classe importée (Excel) ; sinon saisie libre */
 const rosterClasses = () => Object.keys(ROOT.roster).filter(c => (ROOT.roster[c] || []).length).sort((a, b) => a.localeCompare(b, 'fr'));
@@ -430,7 +432,7 @@ function render(){
   if (!(prof ? profViews : elViews).includes(v)) v = UI.view = 'home';
   if (v === 'home') { setTop(CFG.name, prof ? 'Espace enseignant' + (seanceTxt() ? ' · ' + seanceTxt() : '') : CFG.sub); m.innerHTML = prof ? viewProfHome() : viewHomeEleve(); }
   else if (v === 'obs') { const duo = isDuo();
-    setTop('🏸 Observation', seanceTxt(), icoBtn(duo ? '👥' : '👤', duo ? '2 observateurs (toucher pour passer à 1)' : '1 observateur (toucher pour passer à 2)', 'data-action="duo"', 'duo-btn') + icoBtn('⏱', 'Régler la barre (durées d\'appui)', 'data-action="seuils"') + icoBtn('⛶', 'Plein écran', 'data-action="fullscreen"') + homeBtn());
+    setTop('🏸 Observation', seanceTxt(), icoBtn(duo ? '👥' : '👤', duo ? '2 observateurs (toucher pour passer à 1)' : '1 observateur (toucher pour passer à 2)', 'data-action="duo"', 'duo-btn') + (isProf() ? icoBtn('⏱', 'Régler la barre (durées d\'appui)', 'data-action="seuils"') + icoBtn('⛶', 'Plein écran', 'data-action="fullscreen"') : '') + homeBtn());
     m.innerHTML = viewObs(); bindPane('g'); if (duo) bindPane('d'); bindForms(); }
   else if (v === 'results') { setTop('📊 Statistiques', prof ? 'Résultats de la classe' : 'Observations de cette tablette', icoBtn('🖨', 'Imprimer', 'data-action="print"') + homeBtn()); m.innerHTML = viewResults(); }
   else if (v === 'send') { setTop('📤 Envoyer', 'QR à scanner par l\'enseignant', homeBtn()); m.innerHTML = viewSend(); afterSend(); }
@@ -541,7 +543,7 @@ function finishModal(side){
   const o = paneObs(side); if (!o) return;
   const P = PANES[side]; P.sc = P.sc || [0, 0];
   const names = Object.values(ROOT.roster).flat().map(x => x.n);
-  modal(`<h2>💾 Fin de l'observation</h2><p class="muted">${esc(o.j)} · ${o.sh.length} frappes</p>
+  modal(`<h2>🏁 Fin de l'observation</h2><p class="muted">${esc(o.j)} · ${o.sh.length} frappes</p>
     <div class="score-box">${[0, 1].map(k => `<div class="sc-col"><span class="sc-lbl">${k ? 'Adversaire' : esc(o.j)}</span>
       <div class="sc-step"><button class="btn ico-btn" data-action="scStep" data-side="${side}" data-k="${k}" data-v="-1" aria-label="moins">−</button>
       <b id="sc-${k}">${P.sc[k]}</b><button class="btn ico-btn" data-action="scStep" data-side="${side}" data-k="${k}" data-v="1" aria-label="plus">＋</button></div></div>`).join('<span class="sc-sep">–</span>')}</div>
@@ -562,7 +564,7 @@ function renameModal(side){
 function viewSend(){
   const L = sendable(), open = openIds().size;
   return `<div class="card strong center"><b style="font-size:20px">📄 ${L.length} fiche${L.length > 1 ? 's' : ''} · 🏸 ${L.reduce((t, o) => t + o.sh.length, 0)}</b>
-    ${open ? `<div class="muted">${open} observation${open > 1 ? 's' : ''} en cours, non envoyée${open > 1 ? 's' : ''} : termine-la avec 💾 Enregistrer</div>` : ''}</div><div id="qr-area" class="center">…</div>
+    ${open ? `<div class="muted">${open} observation${open > 1 ? 's' : ''} en cours, non envoyée${open > 1 ? 's' : ''} : termine-la avec 🏁 Fin de l'observation</div>` : ''}</div><div id="qr-area" class="center">…</div>
     <div class="btn-row" style="justify-content:center;margin-top:12px">${icoBtn('📤', 'Partager en fichier', 'data-action="fileMine"')}</div>`;
 }
 async function afterSend(){
