@@ -128,7 +128,8 @@ function paneHead(side){
     <div class="ph-btns">
       <button class="btn ico-btn small" data-action="undo" data-side="${side}" aria-label="Annuler la dernière frappe" title="Annuler la dernière frappe" ${o.sh.length ? '' : 'disabled'}>↶</button>
       <button class="btn ico-btn small" data-action="mirror" data-side="${side}" aria-label="Changer de côté" title="Changer de côté">⇄</button>
-      <button class="btn ico-btn small" data-action="newPlayer" data-side="${side}" aria-label="Joueur suivant" title="Joueur suivant">👤</button>
+      ${o.sh.length ? `<button class="btn ico-btn small fin-btn" data-action="finish" data-side="${side}" aria-label="Terminer : noter le score et clore la fiche" title="Terminer : noter le score et clore la fiche">🏁</button>`
+        : `<button class="btn ico-btn small" data-action="newPlayer" data-side="${side}" aria-label="Changer de joueur" title="Changer de joueur">👤</button>`}
     </div></div>
     <div class="pane-msg" id="msg-${side}">${P.msg || legend()}</div></div>`;
 }
@@ -497,12 +498,12 @@ function viewResults(){
   const fiches = P.obs.map(id => ROOT.obs[id]).filter(Boolean).sort((a, b) => (a.d || '').localeCompare(b.d || ''));
   if (R.o && !fiches.some(o => o.id === R.o)) R.o = null;
   const F1 = R.o ? ROOT.obs[R.o] : null, sh = F1 ? F1.sh : P.sh;
-  const ficheChips = `<div class="filters fiches"><b>📄</b><button class="chip ${!R.o ? 'on' : ''}" data-action="resO" data-o="">Toutes les fiches <small>${fiches.length}</small></button>${fiches.map(o => `<button class="chip ${R.o === o.id ? 'on' : ''}" data-action="resO" data-o="${o.id}">${fdate(o)}${o.o ? ` <small>👀 ${esc(o.o)}</small>` : ''} <small>${o.sh.length}</small></button>`).join('')}</div>`;
+  const ficheChips = `<div class="filters fiches"><b>📄</b><button class="chip ${!R.o ? 'on' : ''}" data-action="resO" data-o="">Toutes les fiches <small>${fiches.length}</small></button>${fiches.map(o => `<button class="chip ${R.o === o.id ? 'on' : ''}" data-action="resO" data-o="${o.id}">${fdate(o)}${o.sc ? ` <b>${scoreTxt(o)}</b>` : ''}${o.o ? ` <small>👀 ${esc(o.o)}</small>` : ''} <small>${o.sh.length}</small></button>`).join('')}</div>`;
   const chips = `<div class="filters players">${list.map(p => `<button class="chip ${p.key === R.key ? 'on' : ''}" data-action="resKey" data-k="${esc(p.key)}">${SEX[p.s] ? `<i class="sx ${p.s}">${SEX[p.s]}</i>` : ''}${esc(p.j)}${R.cls == null && cls.length > 1 ? ` <small>${esc(p.c)}</small>` : ''} <small>${p.sh.length}</small></button>`).join('')}</div>`;
   const F = [['all', 'Tout', '#000091'], ...TYPES.map(T => [T.id, lab(T), T.ui]), ['win', '⭐ Points', '#B8860B'], ['flt', '✖ Fautes', '#E8403B']];
   const filt = `<div class="filters">${F.map(([k, l, c]) => `<button class="chip ${R.f === k ? 'on' : ''}" data-action="resF" data-f="${k}" style="--c:${c}">${l}</button>`).join('')}</div>`;
   return `${tabs}${clsSel}${chips}${ficheChips}
-    <div class="res-grid"><div class="card res-court"><div class="res-title"><b>${esc(P.j)}</b>${P.c ? ` · ${esc(P.c)}` : ''}${F1 ? ` · 📄 ${fdate(F1)}${F1.o ? ` · 👀 ${esc(F1.o)}` : ''}` : P.obsv.size ? ` · 👀 ${esc([...P.obsv].join(', '))}` : ''}
+    <div class="res-grid"><div class="card res-court"><div class="res-title"><b>${esc(P.j)}</b>${P.c ? ` · ${esc(P.c)}` : ''}${F1 ? ` · 📄 ${fdate(F1)}${F1.sc ? ` · 🏆 ${scoreTxt(F1)}${F1.adv ? ' contre ' + esc(F1.adv) : ''}` : ''}${F1.o ? ` · 👀 ${esc(F1.o)}` : ''}` : P.obsv.size ? ` · 👀 ${esc([...P.obsv].join(', '))}` : ''}
       ${prof && F1 ? icoBtn('🗑', 'Supprimer cette fiche', `data-action="delFiche" data-o="${F1.id}"`, 'small') : ''}${prof && !F1 ? icoBtn('🗑', 'Supprimer ce joueur', `data-action="delPlayer" data-k="${esc(P.key)}"`, 'small') : ''}</div>${filt}${resultCourt(sh, R.f)}</div>
     <div class="res-side">${partCard(P)}${sh.length ? `<div class="card res-stats">${statPanel(sh)}</div>${aflPanel(stats(sh))}` : '<div class="card center muted">Pas encore d\'observation de son jeu.</div>'}</div></div>`;
 }
@@ -520,17 +521,36 @@ function classTable(list){
 }
 
 /* --- Échanges : élève → prof (R) --- */
-const packObs = o => [o.id, o.j, o.o, o.c, o.k, o.d, o.u, o.sh.map(s => [s.x, s.y, s.t, s.p, s.f, s.a ?? 0, s.h])];
-const unpackObs = a => ({ id:a[0], j:a[1], o:a[2], c:a[3], k:a[4], d:a[5], u:a[6], sh:a[7].map(s => ({ x:s[0], y:s[1], t:s[2], p:s[3], f:s[4], a:s[5], h:s[6] })) });
-function buildMine(){ const list = Object.values(ROOT.obs).filter(o => o.sh.length); return { a:CFG.id, k:'R', obs:list.map(packObs) }; }
+/* fiche : … + fin (date de clôture), sc (score [joueur, adversaire]), adv (adversaire) */
+const packObs = o => [o.id, o.j, o.o, o.c, o.k, o.d, o.u, o.sh.map(s => [s.x, s.y, s.t, s.p, s.f, s.a ?? 0, s.h]), o.fin || 0, o.sc || null, o.adv || ''];
+const unpackObs = a => Object.assign({ id:a[0], j:a[1], o:a[2], c:a[3], k:a[4], d:a[5], u:a[6], sh:a[7].map(s => ({ x:s[0], y:s[1], t:s[2], p:s[3], f:s[4], a:s[5], h:s[6] })) },
+  a[8] ? { fin:a[8] } : {}, a[9] ? { sc:a[9] } : {}, a[10] ? { adv:a[10] } : {});
+/* fiches à envoyer : toutes celles qui ont des frappes, sauf une observation encore en cours sur la tablette */
+const openIds = () => new Set(Object.values(ROOT.panes).filter(id => id && ROOT.obs[id] && !ROOT.obs[id].fin));
+const sendable = () => { const open = openIds(); return Object.values(ROOT.obs).filter(o => o.sh.length && !open.has(o.id)); };
+function buildMine(){ return { a:CFG.id, k:'R', obs:sendable().map(packObs) }; }
+const scoreTxt = o => o.sc ? `${o.sc[0]}–${o.sc[1]}` : '';
+/* Fin d'observation : score, adversaire, puis la fiche est close (plus de saisie) */
+function finishModal(side){
+  const o = paneObs(side); if (!o) return;
+  const P = PANES[side]; P.sc = P.sc || [0, 0];
+  const names = Object.values(ROOT.roster).flat().map(x => x.n);
+  modal(`<h2>🏁 Fin de l'observation</h2><p class="muted">${esc(o.j)} · ${o.sh.length} frappes</p>
+    <div class="score-box">${[0, 1].map(k => `<div class="sc-col"><span class="sc-lbl">${k ? 'Adversaire' : esc(o.j)}</span>
+      <div class="sc-step"><button class="btn ico-btn" data-action="scStep" data-side="${side}" data-k="${k}" data-v="-1" aria-label="moins">−</button>
+      <b id="sc-${k}">${P.sc[k]}</b><button class="btn ico-btn" data-action="scStep" data-side="${side}" data-k="${k}" data-v="1" aria-label="plus">＋</button></div></div>`).join('<span class="sc-sep">–</span>')}</div>
+    <label class="adv-l">Adversaire (facultatif)<input id="adv-in" type="text" list="adv-list" maxlength="40" value="${esc(P.adv || '')}"><datalist id="adv-list">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
+    <div class="btn-row spread" style="margin-top:14px"><button class="btn ghost" data-action="closeModal">Continuer l'observation</button><button class="btn primary" data-action="finishOk" data-side="${side}">🏁 Clore la fiche</button></div>`);
+}
 function viewSend(){
-  const c = localCount();
-  return `<div class="card strong center"><b style="font-size:20px">👤 ${c.n} · 🏸 ${c.sh}</b></div><div id="qr-area" class="center">…</div>
+  const L = sendable(), open = openIds().size;
+  return `<div class="card strong center"><b style="font-size:20px">📄 ${L.length} fiche${L.length > 1 ? 's' : ''} · 🏸 ${L.reduce((t, o) => t + o.sh.length, 0)}</b>
+    ${open ? `<div class="muted">${open} observation${open > 1 ? 's' : ''} en cours, non envoyée${open > 1 ? 's' : ''} : termine-la avec 🏁</div>` : ''}</div><div id="qr-area" class="center">…</div>
     <div class="btn-row" style="justify-content:center;margin-top:12px">${icoBtn('📤', 'Partager en fichier', 'data-action="fileMine"')}</div>`;
 }
 async function afterSend(){
   const payload = await encodePacket(buildMine());
-  Object.values(ROOT.obs).forEach(o => { if (o.sh.length) o.s = 1; }); save();
+  sendable().forEach(o => { o.s = 1; }); save();
   const area = $('#qr-area'); if (area) showQRSeries(chunkQR(payload, 'R', 300), area, '');
 }
 function mergePacket(p){
@@ -605,7 +625,7 @@ function parseRoster(rows){
   return out;
 }
 const recupList = () => { const L = Object.values(ROOT.obs).filter(o => o.sh.length).sort((a, b) => (b.u || 0) - (a.u || 0));
-  return `<h3>📄 ${L.length} fiche${L.length > 1 ? 's' : ''}</h3>${L.map(o => `<div class="rl"><b>${esc(o.j)}</b> <small>${esc(o.c)} · ${fdate(o)}${o.o ? ' · 👀 ' + esc(o.o) : ''}</small><span>🏸 ${o.sh.length}</span></div>`).join('')}`; };
+  return `<h3>📄 ${L.length} fiche${L.length > 1 ? 's' : ''}</h3>${L.map(o => `<div class="rl"><b>${esc(o.j)}</b> <small>${esc(o.c)} · ${fdate(o)}${o.sc ? ' · 🏆 ' + scoreTxt(o) : ''}${o.o ? ' · 👀 ' + esc(o.o) : ''}</small><span>🏸 ${o.sh.length}</span></div>`).join('')}`; };
 function afterPRecup(){
   startScan($('#scan-area'), ['R'], async p => { const r = mergePacket(p); toast(`✓ ${r.n} 👤 (${r.nw} nouv.)`); const l = $('#recup-list'); if (l) l.innerHTML = recupList(); return 'continue'; });
   bindFileImport();
@@ -644,7 +664,8 @@ function exportExcel(){
   const P = players().filter(p => UI.res.cls == null || p.c === UI.res.cls);
   const rows = [], fiches = [];
   P.forEach(p => p.obs.map(id => ROOT.obs[id]).filter(Boolean).forEach(ob => {
-    fiches.push({ Classe:p.c, Joueur:p.j, Date:fdate(ob), Observateur:ob.o || '', Frappes:ob.sh.length });
+    fiches.push({ Classe:p.c, Joueur:p.j, Date:fdate(ob), Observateur:ob.o || '', Frappes:ob.sh.length, Adversaire:ob.adv || '',
+      'Score joueur':ob.sc ? ob.sc[0] : '', 'Score adversaire':ob.sc ? ob.sc[1] : '', Résultat:ob.sc ? (ob.sc[0] > ob.sc[1] ? 'Gagné' : ob.sc[0] < ob.sc[1] ? 'Perdu' : 'Égalité') : '', Close:ob.fin ? 'Oui' : 'Non' });
     ob.sh.forEach((s, i) => { const [d, w] = zoneOf(s);
     rows.push({ Classe:p.c, Joueur:p.j, Date:fdate(ob), Observateur:ob.o || '', 'N°':i + 1, Trajectoire:typeOf(s.t).nom, Hauteur:typeOf(s.t).trajet, Appui:typeOf(s.t).appui, 'Fin de l\'échange':s.p ? 'Oui (point)' : 'Non',
       Résultat:FAULT_N[s.f], Profondeur:s.f ? '' : DEPTH[d], Largeur:s.f ? '' : WIDTH[w], 'x (m)':+(s.x / 100).toFixed(2), 'y (m)':+(s.y / 100).toFixed(2) }); }); }));
@@ -672,6 +693,18 @@ const ACT = {
     if (!j.trim()) { if (paneClass(side)) return ACT.pick({ side, k:'j' }); toast('🏸 Choisis le joueur observé'); const i = $('#j-' + side); if (i) i.focus(); return; }
     P.pj = null;
     ROOT.panes[side] = newObs(j, o, paneClass(side)); save(); refreshPane(side); },
+  finish: d => finishModal(d.side),
+  scStep: d => { const P = PANES[d.side]; P.sc = P.sc || [0, 0]; P.sc[+d.k] = Math.max(0, Math.min(99, P.sc[+d.k] + +d.v)); const b = $('#sc-' + d.k); if (b) b.textContent = P.sc[+d.k]; },
+  finishOk: d => { const side = d.side, P = PANES[side], o = paneObs(side); if (!o) return closeModal();
+    const adv = (($('#adv-in') || {}).value || '').trim();
+    o.sc = P.sc || [0, 0]; o.adv = adv ? capName(adv) : ''; o.fin = Date.now(); o.u = Date.now(); o.s = 0;
+    ROOT.panes[side] = null; P.sc = null; P.adv = null; save(); closeModal(); refreshPane(side); bindForms();
+    const n = sendable().filter(x => !x.s).length;
+    if (isProf()) return toast(`✓ Fiche close · ${o.j} ${scoreTxt(o)}`, 2500);
+    modal(`<h2>✓ Fiche close</h2><p><b>${esc(o.j)}</b> · 🏆 ${scoreTxt(o)}${o.adv ? ' contre ' + esc(o.adv) : ''} · ${o.sh.length} frappes</p>
+      <p class="muted">${n} fiche${n > 1 ? 's' : ''} à envoyer au prof.</p>
+      <div class="btn-row spread"><button class="btn ghost" data-action="closeModal">Observer un autre joueur</button><button class="btn primary" data-action="sendNow">📤 Envoyer par QR</button></div>`); },
+  sendNow: () => { closeModal(); go('send'); },
   newPlayer: async d => { const o = paneObs(d.side);
     if (o && !o.sh.length) delete ROOT.obs[o.id];
     ROOT.panes[d.side] = null; save(); refreshPane(d.side); bindForms(); },
