@@ -12,6 +12,7 @@ Nuage de points : diagnostic de l'espace de jeu réellement utilisé par l'élè
   - pendant l'appui, une **barre de hauteur** horizontale au-dessus du terrain avance avec le mot (Défensif, Neutre, Offensif) et le terrain prend la couleur de la trajectoire en fondu (bleu, blanc, rouge) ;
   - **2 doigts** (même durée) = la frappe **donne le point** ⭐ ; les seuils de durée se règlent avec ⏱ ;
   - hors des lignes de simple = faute dehors ; dans la bande de son propre camp = faute filet ; glisser le doigt annule le geste.
+- Fin d'observation : 🏁 pour noter le score (et l'adversaire) et **clore la fiche** ; on l'envoie ensuite au prof par QR (📤 Envoyer, mêmes QR qu'avant). Une observation encore en cours n'est pas envoyée.
 - Élève : 📊 statistiques des observations de la tablette, avec **chaque fiche d'observation conservée** et consultable seule, 📤 envoi par QR (ou fichier) à l'enseignant, 📷 réception de la séance.
 - Enseignant : 📲 envoi de la séance (classe, liste, code, adresse de l'appli), 📥 récupération des QR (chaque fiche arrive avec sa date), 📊 fiche de chaque élève de la liste (toutes les observations de son jeu + travail de partenaire), 📊 résultats par joueur
   (nuage de points, zones avant / milieu / fond × gauche / centre / droite, espace couvert, trajectoires, points, fautes) et par classe, export Excel, sauvegarde.
