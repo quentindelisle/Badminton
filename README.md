@@ -15,7 +15,7 @@ Nuage de points : diagnostic de l'espace de jeu réellement utilisé par l'élè
 - Fin d'observation : 🏁 pour noter le score (et l'adversaire) et **clore la fiche** ; on l'envoie ensuite au prof par QR (📤 Envoyer, mêmes QR qu'avant). Une observation encore en cours n'est pas envoyée.
 - Élève : 📊 statistiques des observations de la tablette, avec **chaque fiche d'observation conservée** et consultable seule, 📤 envoi par QR (ou fichier) à l'enseignant, 📷 réception de la séance.
 - Enseignant : 📲 envoi de la séance (classe, liste, code, adresse de l'appli), 📥 récupération des QR (chaque fiche arrive avec sa date), 📊 fiche de chaque élève de la liste (toutes les observations de son jeu + travail de partenaire), 📊 résultats par joueur
-  (nuage de points, zones avant / milieu / fond × gauche / centre / droite, espace couvert, trajectoires, points, fautes) et par classe, export Excel, sauvegarde.
+  (nuage de points, zones avant / milieu / fond × gauche / centre / droite, espace valorisé (une zone ne compte qu'à partir de 2 volants, réglable par `zoneMin` dans activite.js), trajectoires, points, fautes) et par classe, export Excel, sauvegarde.
 - Bilan : **repères AFL1** du référentiel CA4 (espace de jeu exploité, trajectoires, efficacité, en degrés 1 à 4) et **pistes de travail** rangées par familles de situations BadSitu.
 
 Couleurs, durées d'appui par défaut et seuils des repères AFL1 : `activite.js`. Code enseignant par défaut : 0000.
