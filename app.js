@@ -193,6 +193,14 @@ function paneHTML(side){
 function refreshPane(side){
   const el = $('#pane-' + side); if (!el) return;
   el.outerHTML = paneHTML(side); bindPane(side);
+  const h = $('.rotate-hint'); if (h) h.innerHTML = rotateHint();
+}
+/* téléphone tenu en hauteur : on demande de le tourner, mais on peut toujours terminer ou annuler l'observation en cours */
+function rotateHint(){
+  const open = ['g', 'd'].filter(sd => (sd === 'g' || isDuo()) && paneObs(sd));
+  return `<span>📱</span><b>↻</b><p class="rh-txt">Tourne le téléphone pour observer</p>
+    ${open.map(sd => { const o = paneObs(sd); return `<div class="rh-obs"><b>${esc(o.j)}</b> <small>${o.sh.length} frappe${o.sh.length > 1 ? 's' : ''}</small>
+      <div class="rh-btns"><button class="btn small keep-txt cancel-foot rh-cancel" data-action="stopObs" data-side="${sd}">✖ Annuler l'observation</button>${finBtn(sd, 'fin-foot rh-fin')}</div></div>`; }).join('')}`;
 }
 function setMsg(side, html, ms = 1800){
   const P = PANES[side]; P.msg = html; const m = $('#msg-' + side); if (m) m.innerHTML = html;
@@ -532,7 +540,7 @@ function backupReminder(c){
 /* --- Observation (2 observateurs) --- */
 function viewObs(){
   const duo = isDuo();
-  return `<div class="rotate-hint"><span>📱</span><b>↻</b></div><div class="obs-wrap ${duo ? 'duo' : 'solo'}">${paneHTML('g')}${duo ? paneHTML('d') : ''}</div>`;
+  return `<div class="rotate-hint">${rotateHint()}</div><div class="obs-wrap ${duo ? 'duo' : 'solo'}">${paneHTML('g')}${duo ? paneHTML('d') : ''}</div>`;
 }
 function bindForms(){
   ['g', 'd'].forEach(side => { const j = $('#j-' + side), o = $('#o-' + side); if (!j) return;
